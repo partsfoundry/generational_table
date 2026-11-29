@@ -40,7 +40,7 @@
 //! `EntryName<T>` implements `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and
 //! `Debug` for every `T`, and no `Default`: every `u64` is a name, so none is the default.
 //! [`InsertError<T>`] implements `Debug`, `Display` and `core::error::Error` for every `T`, and
-//! `Clone`, `PartialEq` and `Eq` when `T` does.
+//! `Clone`, `PartialEq` and `Eq` when `T` does. [`GetDisjointMutError`] implements those and `Copy`.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -268,6 +268,43 @@ impl<T> fmt::Display for InsertError<T> {
 }
 
 impl<T> core::error::Error for InsertError<T> {}
+
+/// The refusal of [`Table::get_disjoint_mut`], one variant for each cause, as the standard
+/// library's `GetDisjointMutError` has for a slice.
+///
+/// ```
+/// use generational_table::{GetDisjointMutError, Table};
+///
+/// let mut t: Table<u32, 4> = Table::new();
+/// let a = t.insert(1).unwrap();
+/// let b = t.insert(2).unwrap();
+/// assert_eq!(t.get_disjoint_mut([a, a]).unwrap_err(), GetDisjointMutError::RepeatedName);
+/// t.remove(b);
+/// let refused = t.get_disjoint_mut([a, b]).unwrap_err();
+/// assert_eq!(refused, GetDisjointMutError::DeadName);
+/// assert_eq!(refused.to_string(), "a name resolves to no entry");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GetDisjointMutError {
+    /// A name resolves to no entry: its entry was removed, it names a previous occupant of the
+    /// slot, or the table never minted it. The table cannot tell these apart, as
+    /// [`get`](Table::get) cannot.
+    DeadName,
+    /// Two of the names are the same name, which would borrow one entry mutably twice.
+    RepeatedName,
+}
+
+impl fmt::Display for GetDisjointMutError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::DeadName => "a name resolves to no entry",
+            Self::RepeatedName => "a name repeats",
+        })
+    }
+}
+
+impl core::error::Error for GetDisjointMutError {}
 
 /// A fixed-capacity table whose entries are named by [`EntryName<T>`].
 ///
@@ -530,9 +567,14 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// [`get_mut`](Self::get_mut) for several names at once: a mutable reference to each entry, in
-    /// the order of `names`, or `None` if any name does not resolve or two names are the same
-    /// name. The cost grows with `M`, not with `N`: the names are sorted by slot, with no
-    /// allocation, and the table is split once between each pair.
+    /// the order of `names`. The cost grows with `M`, not with `N`: the names are sorted by slot,
+    /// with no allocation, and the table is split once between each pair.
+    ///
+    /// # Errors
+    ///
+    /// - [`GetDisjointMutError::DeadName`] if any name resolves to no entry, checked first, so a
+    ///   dead name given twice is refused as dead.
+    /// - [`GetDisjointMutError::RepeatedName`] if every name resolves and two are the same name.
     ///
     /// ```
     /// use generational_table::Table;
@@ -548,36 +590,39 @@ impl<T, const N: usize> Table<T, N> {
     /// assert_eq!((accounts.get(alice), accounts.get(bob)), (Some(&70), Some(&50)));
     ///
     /// // The same name twice is refused, as is a dead name.
-    /// assert!(accounts.get_disjoint_mut([alice, alice]).is_none());
+    /// assert!(accounts.get_disjoint_mut([alice, alice]).is_err());
     /// accounts.remove(bob);
-    /// assert!(accounts.get_disjoint_mut([alice, bob]).is_none());
+    /// assert!(accounts.get_disjoint_mut([alice, bob]).is_err());
     /// ```
     pub fn get_disjoint_mut<const M: usize>(
         &mut self,
         names: [EntryName<T>; M],
-    ) -> Option<[&mut T; M]> {
+    ) -> Result<[&mut T; M], GetDisjointMutError> {
         // Each name's slot beside its place in `names`, sorted by slot, so a repeat sits next to
         // its twin and the slots can be split off the table from the low end up.
         let mut slots = [(0, 0); M];
         for (place, name) in names.into_iter().enumerate() {
-            slots[place] = (self.slot_index(name)?, place);
+            let slot = self.slot_index(name).ok_or(GetDisjointMutError::DeadName)?;
+            slots[place] = (slot, place);
         }
         slots.sort_unstable();
         if slots.windows(2).any(|pair| pair[0].0 == pair[1].0) {
-            return None;
+            return Err(GetDisjointMutError::RepeatedName);
         }
         let mut found: [Option<&mut T>; M] = [const { None }; M];
         let mut rest: &mut [Option<T>] = &mut self.slots;
         let mut first_in_rest = 0;
         for (slot, place) in slots {
-            let (entry, tail) =
-                core::mem::take(&mut rest)[slot - first_in_rest..].split_first_mut()?;
+            // Every slot resolved and the slots rise strictly, so the split always finds one.
+            let (entry, tail) = core::mem::take(&mut rest)[slot - first_in_rest..]
+                .split_first_mut()
+                .ok_or(GetDisjointMutError::DeadName)?;
             found[place] = entry.as_mut();
             rest = tail;
             first_in_rest = slot + 1;
         }
         // Every slot resolved above, so every place holds its entry.
-        Some(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
+        Ok(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
     }
 
     /// Remove and return the entry, bumping the slot's generation: from this moment `name` (and
@@ -1633,27 +1678,54 @@ mod tests {
         let [only] = t.get_disjoint_mut([names[4]]).unwrap();
         *only = 7;
         assert_eq!(t.get(names[4]), Some(&7));
-        assert_eq!(t.get_disjoint_mut::<0>([]), Some([]));
+        assert_eq!(t.get_disjoint_mut::<0>([]), Ok([]));
     }
 
-    /// Any dead, forged or repeated name refuses the whole borrow.
+    /// Any dead, forged or repeated name refuses the whole borrow, each with its own cause, and a
+    /// dead name outranks a repeat.
     #[test]
     fn get_disjoint_mut_refuses_a_dead_forged_or_repeated_name() {
+        use GetDisjointMutError::{DeadName, RepeatedName};
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(1).unwrap();
         let b = t.insert(2).unwrap();
         let c = t.insert(3).unwrap();
-        assert!(t.get_disjoint_mut([a, b, a]).is_none());
-        assert!(t.get_disjoint_mut([c, c]).is_none());
-        assert!(t.get_disjoint_mut([a, EntryName::NEVER_MINTED]).is_none());
-        assert!(t.get_disjoint_mut([EntryName::from_bits(3), a]).is_none());
+        assert_eq!(t.get_disjoint_mut([a, b, a]).unwrap_err(), RepeatedName);
+        assert_eq!(t.get_disjoint_mut([c, c]).unwrap_err(), RepeatedName);
+        assert_eq!(
+            t.get_disjoint_mut([a, EntryName::NEVER_MINTED])
+                .unwrap_err(),
+            DeadName
+        );
+        assert_eq!(
+            t.get_disjoint_mut([EntryName::from_bits(3), a])
+                .unwrap_err(),
+            DeadName
+        );
         t.remove(b);
         let reused = t.insert(9).unwrap();
-        assert!(
-            t.get_disjoint_mut([b, c]).is_none(),
+        assert_eq!(
+            t.get_disjoint_mut([b, c]).unwrap_err(),
+            DeadName,
             "a dead name reached its slot"
         );
-        assert!(t.get_disjoint_mut([reused, c, a]).is_some());
+        assert_eq!(t.get_disjoint_mut([a, b, a]).unwrap_err(), DeadName);
+        assert!(t.get_disjoint_mut([reused, c, a]).is_ok());
+    }
+
+    /// The borrow's refusal prints each cause in lower case and is an error.
+    #[test]
+    fn get_disjoint_mut_error_prints_each_cause() {
+        fn is_error<E: core::error::Error + Send + Sync + Copy + 'static>(_: E) {}
+        is_error(GetDisjointMutError::DeadName);
+        assert_eq!(
+            GetDisjointMutError::DeadName.to_string(),
+            "a name resolves to no entry"
+        );
+        assert_eq!(
+            GetDisjointMutError::RepeatedName.to_string(),
+            "a name repeats"
+        );
     }
 
     /// A refused `insert_with_name` hands its closure back unrun, with what it captured, and the
