@@ -20,14 +20,14 @@ fn a_removed_name_never_resolves_again() {
         t.generations[0] == Table::<u8, 2>::RETIRED - 1,
         "the last occupant a slot takes"
     );
-    let Some(name) = t.insert_with_name(|_| kani::any()) else {
+    let Ok(name) = t.insert_with_name(|_| kani::any()) else {
         return;
     };
     t.remove(name);
 
     // Reuse the slot: the new occupant must not be reachable through the dead name.
     let reused = t.insert_with_name(|_| kani::any());
-    if let Some(new_name) = reused {
+    if let Ok(new_name) = reused {
         assert_ne!(new_name, name);
     }
     assert!(t.get(name).is_none());
@@ -172,7 +172,7 @@ fn a_cleared_table_resolves_no_name_it_held() {
     assert!(t.slots.iter().all(Option::is_none));
     assert!(t.get(probe).is_none());
 
-    let next = t.insert_with_name(|_| kani::any());
+    let next = t.insert_with_name(|_| kani::any()).ok();
     if was_live {
         assert_ne!(next, Some(probe), "a cleared name came back");
     }
@@ -211,7 +211,7 @@ fn the_scan_cursor_keeps_first_fit_order() {
     }
 
     let first_fit = (0..2).find(|&slot| can_take(&t, slot));
-    let name = t.insert_with_name(|_| kani::any());
+    let name = t.insert_with_name(|_| kani::any()).ok();
     assert_eq!(
         name.map(|name| name.to_bits() & 0xffff_ffff),
         first_fit.map(|slot| slot as u64),
@@ -242,7 +242,7 @@ fn live_names_are_distinct_and_resolve_to_their_own_entry() {
 #[kani::proof]
 fn a_name_the_table_never_minted_resolves_to_nothing() {
     let mut t: Table<u8, 2> = Table::new();
-    let minted = t.insert_with_name(|_| kani::any());
+    let minted = t.insert_with_name(|_| kani::any()).ok();
     let probe = EntryName::from_bits(kani::any());
     if t.get(probe).is_some() {
         assert_eq!(Some(probe), minted);

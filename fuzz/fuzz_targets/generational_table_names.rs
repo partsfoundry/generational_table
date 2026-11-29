@@ -23,7 +23,7 @@ fuzz_target!(|data: &[u8]| {
     let mut table: Table<u64, SLOTS> = Table::new();
     let mut minted = Vec::new();
     for _ in 0..inserts % 20 {
-        if let Some(name) = table.insert_with_name(|n| n.to_bits()) {
+        if let Ok(name) = table.insert_with_name(|n| n.to_bits()) {
             minted.push(name);
         }
     }

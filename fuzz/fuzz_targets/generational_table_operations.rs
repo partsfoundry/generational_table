@@ -39,7 +39,7 @@ fuzz_target!(|data: &[u8]| {
                 let value = counter;
                 let before = table.len();
                 match table.insert_with_name(|n| (n.to_bits(), value)) {
-                    Some(new) => {
+                    Ok(new) => {
                         assert_eq!(table.len(), before + 1);
                         assert!(
                             !minted.iter().any(|(bits, _)| *bits == new.to_bits()),
@@ -47,7 +47,7 @@ fuzz_target!(|data: &[u8]| {
                         );
                         minted.push((new.to_bits(), Some(value)));
                     }
-                    None => assert_eq!(before, SLOTS, "refused with a free slot"),
+                    Err(_) => assert_eq!(before, SLOTS, "refused with a free slot"),
                 }
             }
             1 => {

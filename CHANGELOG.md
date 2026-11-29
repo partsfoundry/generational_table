@@ -3,6 +3,17 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- Breaking: `Table::insert` returns `Result<EntryName<T>, InsertError<T>>` in place of
+  `Option<EntryName<T>>`. A full table no longer drops the value it refused: `InsertError::into_inner`
+  hands it back. `InsertError` implements `Debug`, `Display` and `core::error::Error` for every `T`
+  without printing the value, so `?` carries it into a caller's error, and `.ok()` gives the old
+  `Option`.
+- Breaking: `Table::insert_with_name` returns `Result<EntryName<T>, InsertError<F>>` in place of
+  `Option<EntryName<T>>`, and its refusal hands back the closure it never called, with whatever the
+  closure captured.
+
 ## 0.1.0-pre.5
 
 - The walks return named types, `Values`, `ValuesMut`, `Iter`, `IterMut` and `IterFromSlotIndex`, in

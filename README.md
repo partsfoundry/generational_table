@@ -54,7 +54,9 @@ compile where a function wants another table's name. Two tables of the same entr
 type; give each its own entry type (a one-field wrapper is enough) to keep them apart.
 
 Besides `insert_with_name`, `get`, `get_mut` and `remove`, the table has `insert` for a value that does
-not need its own name, `contains_key`, `len`, `is_empty` and `slot_count` (`N`, for
+not need its own name. A full table refuses either insert with an `InsertError`, which implements
+`core::error::Error` and gives back what the insert was given through `into_inner`, so a refused
+value is never dropped. The table also has `contains_key`, `len`, `is_empty` and `slot_count` (`N`, for
 generic code). `clear` removes every entry and kills every name the table held, and `retain`
 removes every entry a test refuses, killing those names. `get_disjoint_mut` borrows several
 entries mutably at once, refusing a dead or repeated name. The walks are
@@ -158,8 +160,9 @@ The minimum Rust version is held by the weekly `msrv` job, which builds and test
 
 ## BUGS
 
-- Capacity is fixed. `insert_with_name` returns `None`, without running its closure, when every slot
-  is live or retired.
+- Capacity is fixed. When every slot is live or retired, `insert` refuses with an `InsertError` that
+  hands the value back, and `insert_with_name` refuses without running its closure and hands the
+  closure back the same way.
 - Generations are 32-bit and saturate; they never wrap. A slot whose generation reaches
   `u32::MAX` retires and never takes an entry again, so the table's capacity shrinks by one. A slot
   retires only after 2^32 - 1 occupants. A loop that does nothing but insert and remove one entry
