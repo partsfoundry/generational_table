@@ -77,7 +77,7 @@ says nothing about which entry came first.
 
 ## What is proven
 
-Twelve Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
+Thirteen Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
 all inputs up to a stated size. The next section says how to run them.
 
 - `a_removed_name_never_resolves_again`: from any starting generations, the last one before
@@ -104,7 +104,10 @@ all inputs up to a stated size. The next section says how to run them.
 - `insert_fills_what_insert_with_name_would_and_hands_a_refusal_back`: from any reachable two-slot
   table, `insert` mints the name `insert_with_name` would and leaves the table as it would, and
   the name reaches the value given. A refused `insert` hands back exactly that value and changes
-  no entry or generation.
+  no entry, generation, live count or walk bound.
+- `a_refused_borrow_points_at_the_names_that_caused_it`: for three names of any bits against any
+  reachable two-slot table, a refused `get_disjoint_mut` reports the first dead name's place in
+  the caller's array, or two places that hold the same name, the earlier first.
 - `retain_removes_exactly_what_the_test_refuses`: from any reachable two-slot table and any
   answers, `retain` shows its test each live entry once under its own name, a kept entry still
   resolves, and a refused one resolves nowhere and leaves its slot one generation on.
@@ -143,7 +146,7 @@ cargo kani setup
 cargo kani
 ```
 
-A passing run ends with `Complete - 12 successfully verified harnesses, 0 failures, 12 total.` Above
+A passing run ends with `Complete - 13 successfully verified harnesses, 0 failures, 13 total.` Above
 that line it also prints compiler warnings, a list of unsupported constructs and a few checks
 marked `UNREACHABLE`. None of those is a failure; each harness's own verdict is its
 `VERIFICATION:- SUCCESSFUL` line.
