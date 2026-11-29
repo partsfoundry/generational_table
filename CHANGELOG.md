@@ -14,8 +14,9 @@ sentence beside it.
   `Option<EntryName<T>>`, and its refusal hands back the closure it never called, with whatever the
   closure captured.
 - Breaking: `Table::get_disjoint_mut` returns `Result<[&mut T; M], GetDisjointMutError>` in place of
-  `Option<[&mut T; M]>`. The error names the cause, `DeadName` for a name that resolves to no entry
-  and `RepeatedName` for a name given twice, as the standard library's slice method does.
+  `Option<[&mut T; M]>`. The error names the cause, `DeadName { place }` for a name that resolves to
+  no entry and `RepeatedName { first, second }` for a name given twice, as the standard library's
+  slice method does, and each field is an index into the `names` array the caller passed.
 
 ## 0.1.0-pre.5
 
