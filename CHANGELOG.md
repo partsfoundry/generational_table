@@ -3,6 +3,15 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## Unreleased
+
+- The documentation of `EntryName` makes three promises about its word. `from_bits` of `to_bits`
+  gives back the same name within semver-compatible versions. `from_bits` accepts every `u64`, and a
+  word no table minted resolves to nothing. `NEVER_MINTED` is the word `u64::MAX`, which no table
+  mints. The documentation no longer states how the crate packs the generation and the slot into the
+  word, which word a fresh table's first insert gets, or which of two names sorts first, so a later
+  incompatible release may change them. Behavior stays the same.
+
 ## 0.1.0-pre.6
 
 - Breaking: `Table::insert` returns `Result<EntryName<T>, InsertError<T>>` in place of

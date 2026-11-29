@@ -1,6 +1,6 @@
 //! A fixed-capacity generational table: names that die with what they named. A name is an
-//! [`EntryName<T>`], which packs `(generation, slot)` into one `u64` and carries the table's entry
-//! type, so a name minted by a table of one entry type cannot be handed to a table of another. A
+//! [`EntryName<T>`], which is one `u64` word and carries the table's entry type, so a name minted
+//! by a table of one entry type cannot be handed to a table of another. A
 //! removal bumps the slot's generation, so a stale name is `None` forever, slot reused or not
 //! (proved below). Slots are reused, so the table stays a fixed array, while a stale name is
 //! neither a dangling reference nor somebody else's entry. Game engines call it a slotmap.
@@ -55,8 +55,7 @@ pub use iter::{IntoIter, Iter, IterFromSlotIndex, IterMut, Values, ValuesMut};
 #[doc = include_str!("../README.md")]
 struct ReadmeExample;
 
-/// The name of an entry in a [`Table`] whose entries are of type `T`: `(generation, slot)` packed
-/// in one `u64`, generation in the high 32 bits and slot in the low 32.
+/// The name of an entry in a [`Table`] whose entries are of type `T`, held in one `u64` word.
 ///
 /// The type parameter is the whole point. Two tables of different entry types mint names of
 /// different types, so the compiler refuses a name from one where the other's is expected. Two
@@ -69,17 +68,23 @@ struct ReadmeExample;
 /// `PhantomData<fn() -> T>`.
 ///
 /// [`from_bits`](Self::from_bits) and [`to_bits`](Self::to_bits) cross a boundary that carries a
-/// plain word, such as a syscall register. `from_bits` is total: any `u64` makes a name, and a
-/// name the table never minted resolves to nothing, which
-/// `a_name_the_table_never_minted_resolves_to_nothing` proves. So a name is a claim the table
-/// checks at every use, never a reference it trusts.
+/// plain word, such as a syscall register. The word carries three promises, and only these:
+///
+/// 1. `EntryName::from_bits(name.to_bits())` is the same name, within semver-compatible versions
+///    of this crate: a word written by one release reads back as the same name in a compatible
+///    one.
+/// 2. `from_bits` accepts every `u64`, and a word no table minted resolves to nothing, which
+///    `a_name_the_table_never_minted_resolves_to_nothing` proves. So a name is a claim the table
+///    checks at every use, never a reference it trusts.
+/// 3. [`NEVER_MINTED`](Self::NEVER_MINTED) is the word `u64::MAX`, and no table ever mints it, so
+///    a caller may store it as "no entry".
+///
+/// How a name is packed into its word, and which word any particular insert is named by, is
+/// unspecified and may change between incompatible releases. A caller treats the word as opaque.
 ///
 /// The slot is checked whole on every target. On a target whose `usize` is narrower than 32 bits, a
 /// name whose slot that `usize` cannot hold resolves to nothing; its high bits are never dropped
 /// to reach a lower slot.
-///
-/// A fresh table's first insert is named `from_bits(0)`. No table ever mints
-/// [`NEVER_MINTED`](Self::NEVER_MINTED), so a caller may store it as "no entry".
 ///
 /// ```compile_fail,E0308
 /// use generational_table::Table;
@@ -98,16 +103,17 @@ pub struct EntryName<T> {
 }
 
 impl<T> EntryName<T> {
-    /// The name no table mints, for a caller that stores "no entry" in a name-sized field.
-    ///
-    /// It is `u64::MAX`, so its generation is `u32::MAX`. A slot at that generation is retired
-    /// and never filled again, so no live entry carries it; and its slot is `u32::MAX`, which no
-    /// table has, because [`Table::new`] refuses `N` above `u32::MAX`. Either fact alone keeps it
-    /// unminted.
+    /// The name no table mints, for a caller that stores "no entry" in a name-sized field. Its
+    /// word is `u64::MAX`, and no table ever mints it.
+    // Why it is never minted, in today's packing (not promised): its generation half is
+    // `u32::MAX`, and a slot at that generation is retired and never filled again, so no live
+    // entry carries it; and its slot half is `u32::MAX`, which no table has, because
+    // `Table::new` refuses `N` above `u32::MAX`. Either fact alone keeps it unminted.
     pub const NEVER_MINTED: Self = Self::from_bits(u64::MAX);
 
-    /// The packed word, for a boundary that carries a plain `u64`: a syscall register, an atomic.
-    /// [`from_bits`](Self::from_bits) of the result is this name again.
+    /// The name's word, for a boundary that carries a plain `u64`: a syscall register, an atomic.
+    /// [`from_bits`](Self::from_bits) of the result is this name again, within semver-compatible
+    /// versions of this crate. How the name is packed into the word is unspecified.
     ///
     /// ```
     /// use generational_table::{EntryName, Table};
@@ -115,8 +121,7 @@ impl<T> EntryName<T> {
     /// let mut t: Table<char, 4> = Table::new();
     /// t.insert('a').unwrap();
     /// let b = t.insert('b').unwrap();
-    /// // Generation 0 in the high half, slot 1 in the low.
-    /// assert_eq!(b.to_bits(), 1);
+    /// assert_eq!(EntryName::from_bits(b.to_bits()), b);
     /// assert_eq!(EntryName::<char>::NEVER_MINTED.to_bits(), u64::MAX);
     /// ```
     #[inline(always)]
@@ -124,8 +129,8 @@ impl<T> EntryName<T> {
         self.bits
     }
 
-    /// The name a packed word spells. Total: every `u64` is a name, and one the table never
-    /// minted resolves to nothing.
+    /// The name a word spells. Total: every `u64` is a name, and one the table never minted
+    /// resolves to nothing.
     ///
     /// ```
     /// use generational_table::{EntryName, Table};
@@ -169,16 +174,17 @@ impl<T> PartialEq for EntryName<T> {
 
 impl<T> Eq for EntryName<T> {}
 
-/// Orders names by their packed value: generation first, then slot, since the generation sits in
-/// the high bits. The order exists so a name can key a `BTreeMap` or sort, and it carries no
-/// meaning about insertion time: a name below another may belong to the newer entry.
+/// A total order that agrees with `==`. The order exists so a name can key a `BTreeMap` or sort.
+/// Which of two names sorts first is unspecified and may change between incompatible releases,
+/// and it carries no meaning about insertion time: a name below another may belong to the newer
+/// entry.
 impl<T> PartialOrd for EntryName<T> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-/// By packed value, generation first and then slot, as the `PartialOrd` implementation states.
+/// The total order the `PartialOrd` implementation states.
 impl<T> Ord for EntryName<T> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.bits.cmp(&other.bits)

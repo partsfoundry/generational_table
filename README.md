@@ -22,8 +22,8 @@ past a capacity known up front; see the comparison below.
 use generational_table::Table;
 
 // Room for four sessions. `insert_with_name` hands the new entry its own name.
-let mut sessions: Table<(u32, &str), 4> = Table::new();
-let alice = sessions.insert_with_name(|name| (name.to_bits() as u32, "alice")).unwrap();
+let mut sessions: Table<(u64, &str), 4> = Table::new();
+let alice = sessions.insert_with_name(|name| (name.to_bits(), "alice")).unwrap();
 let bob = sessions.insert_with_name(|_| (0, "bob")).unwrap();
 assert_eq!(sessions.get(alice).map(|s| s.1), Some("alice"));
 assert_eq!(sessions.len(), 2);
@@ -40,7 +40,7 @@ assert_eq!(sessions.get(bob).map(|s| s.1), Some("bob"));
 
 // A name crosses a boundary that carries a plain word, and comes back.
 let word: u64 = carol.to_bits();
-let again = generational_table::EntryName::<(u32, &str)>::from_bits(word);
+let again = generational_table::EntryName::<(u64, &str)>::from_bits(word);
 assert_eq!(sessions.get(again).map(|s| s.1), Some("carol"));
 
 // A word the table never minted resolves to nothing, whatever it holds.
@@ -48,8 +48,12 @@ assert!(sessions.get(generational_table::EntryName::NEVER_MINTED).is_none());
 ```
 
 `Table::<T, N>::new` is a `const fn`, so a table can sit in a `static`. A name is an
-`EntryName<T>`, which packs the generation in the high 32 bits of a `u64` and the slot in the low
-32. It carries the entry type `T` as a tag only, so a name from a table of one entry type does not
+`EntryName<T>`, one `u64` word. The word makes three promises. `EntryName::from_bits(name.to_bits())`
+gives back the same name within semver-compatible versions of the crate. `from_bits` accepts every
+`u64`, and a word no table minted resolves to nothing. `EntryName::NEVER_MINTED` is the word
+`u64::MAX`, which no table ever mints, so a caller may store it as "no entry". The crate does not
+specify how it packs a name into its word or which word an insert mints, and an incompatible release
+may change both. A name carries the entry type `T` as a tag only, so a name from a table of one entry type does not
 compile where a function wants another table's name. Two tables of the same entry type share a name
 type; give each its own entry type (a one-field wrapper is enough) to keep them apart.
 
@@ -71,9 +75,9 @@ either end and stays finished once it ends, and each but `IterFromSlotIndex` kno
 `Table<T, N>` implements `Clone` when `T: Clone`, and `Debug` when `T: Debug`. A clone resolves
 exactly the names the original does. `Debug` prints the length, the slot count and the live entries
 only, each under its name, so the output does not grow with `N`. `EntryName<T>` implements `Clone`,
-`Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and `Debug` for every `T`. Names order by
-their packed value, generation first and then slot, so they key a `BTreeMap` and sort; the order
-says nothing about which entry came first.
+`Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and `Debug` for every `T`. Names have a
+total order, so they key a `BTreeMap` and sort. The crate does not specify which name sorts first,
+and the order says nothing about which entry came first.
 
 ## What is proven
 
