@@ -416,14 +416,14 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// Insert `value` and return its name.
+    /// [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is found,
+    /// and hands the entry its own name.
     ///
     /// # Errors
     ///
     /// [`InsertError`] if every slot is live or retired. The caller observes no change: every
     /// entry and name stays as it was, and the error hands `value` back through
     /// [`into_inner`](InsertError::into_inner).
-    /// [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is found,
-    /// and hands the entry its own name.
     ///
     /// ```
     /// use generational_table::Table;
