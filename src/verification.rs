@@ -253,13 +253,13 @@ fn a_name_the_table_never_minted_resolves_to_nothing() {
 /// `insert` is `insert_with_name` with the value already made. From any reachable table it fills
 /// the slot `insert_with_name` would, under the same name, leaving the two tables alike, and the
 /// name reaches the value given. When it refuses, so does `insert_with_name`, the error hands back
-/// exactly the value given, and no entry or generation changes.
+/// exactly the value given, and no entry, generation, live count or walk bound changes.
 #[kani::proof]
 #[kani::unwind(3)]
 fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
     let mut t = any_reachable_table();
     let mut twin = t.clone();
-    let (slots, generations, live) = (t.slots, t.generations, t.live);
+    let (slots, generations, live, top) = (t.slots, t.generations, t.live, t.top);
     let value: u8 = kani::any();
     match t.insert(value) {
         Ok(name) => {
@@ -293,7 +293,11 @@ fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
                     "a refused insert changed a generation"
                 );
             }
-            assert_eq!(t.live, live);
+            assert_eq!(
+                (t.live, t.top),
+                (live, top),
+                "a refused insert moved a count"
+            );
         }
     }
 }
