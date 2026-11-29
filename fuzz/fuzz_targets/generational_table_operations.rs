@@ -1,8 +1,9 @@
 //! Fuzz `Table` with an arbitrary sequence of operations, checked against a plain model.
 //!
-//! Each input byte pair is one operation: insert, get, get_mut, remove, or iter_from_slot_index, aimed at a
-//! name the table minted earlier (live or removed) or at an arbitrary word from the input. After
-//! every operation the target holds the table to what the proofs promise: a removed name never
+//! Each input byte pair is one operation: insert (by value or by closure), get, get_mut, remove,
+//! or iter_from_slot_index, aimed at a name the table minted earlier (live or removed) or at an
+//! arbitrary word from the input. A refused insert must hand back what it was given. After every
+//! operation the target holds the table to what the proofs promise: a removed name never
 //! resolves again, the live names are distinct, an entry holds the name it was minted with, and
 //! `len` equals the number of entries a walk finds and the number the model holds.
 
@@ -38,16 +39,39 @@ fuzz_target!(|data: &[u8]| {
                 counter = counter.wrapping_add(1);
                 let value = counter;
                 let before = table.len();
-                match table.insert_with_name(|n| (n.to_bits(), value)) {
+                // Low bit clear: insert a value made before the name, and write the name in after.
+                let inserted = if arg & 1 == 0 {
+                    let given = (target, value);
+                    table.insert(given).map_err(|refused| {
+                        assert_eq!(
+                            refused.into_inner(),
+                            given,
+                            "refused, handing back another value"
+                        );
+                    })
+                } else {
+                    table
+                        .insert_with_name(|n| (n.to_bits(), value))
+                        .map_err(|refused| {
+                            let f = refused.into_inner();
+                            assert_eq!(f(name).1, value, "refused, handing back another closure");
+                        })
+                };
+                match inserted {
                     Ok(new) => {
                         assert_eq!(table.len(), before + 1);
                         assert!(
                             !minted.iter().any(|(bits, _)| *bits == new.to_bits()),
                             "a name was minted twice"
                         );
+                        let entry = table.get_mut(new).expect("a name just minted resolves");
+                        assert_eq!(entry.1, value, "the new name reaches another value");
+                        if arg & 1 == 0 {
+                            entry.0 = new.to_bits();
+                        }
                         minted.push((new.to_bits(), Some(value)));
                     }
-                    Err(_) => assert_eq!(before, SLOTS, "refused with a free slot"),
+                    Err(()) => assert_eq!(before, SLOTS, "refused with a free slot"),
                 }
             }
             1 => {
