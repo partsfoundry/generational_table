@@ -51,7 +51,7 @@ impl<const N: usize> Layout<N> for Table<u64, N> {
         Box::new(Table::new())
     }
     fn insert(&mut self, value: u64) -> Option<u64> {
-        Table::insert(self, value).map(EntryName::to_bits)
+        Table::insert(self, value).ok().map(EntryName::to_bits)
     }
     fn get(&self, name: u64) -> Option<&u64> {
         Table::get(self, EntryName::from_bits(name))

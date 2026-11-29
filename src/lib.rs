@@ -22,7 +22,7 @@
 //! - `N` is between 1 and `u32::MAX`; [`Table::new`] refuses any other `N` at compile time.
 //! - The table is an array of `N` slots held inline, so a large table built as a local sits on the
 //!   stack. Put a large one in a `static`, which `new`, a `const fn`, can initialize.
-//! - Capacity is fixed: `insert_with_name` returns `None` when all `N` slots are live.
+//! - Capacity is fixed: a full table refuses an insert with an [`InsertError`] that holds the value.
 //! - Generations are 32-bit and never wrap. A slot whose generation reaches `u32::MAX` retires:
 //!   it is never filled again, so the table's capacity shrinks by one. A slot retires only after
 //!   2^32 - 1 occupants of that slot; a loop of nothing but one insert and one remove, about 8
@@ -201,6 +201,129 @@ impl<T> fmt::Debug for EntryName<T> {
     }
 }
 
+/// The refusal of an insert into a table with no free slot: every slot is live or retired. It holds
+/// what the insert was given and hands it back through [`into_inner`](Self::into_inner), so a
+/// refused value is never dropped behind the caller's back.
+///
+/// [`Table::insert`] refuses with `InsertError<T>`, holding the value. [`Table::insert_with_name`]
+/// refuses with `InsertError<F>`, holding the closure it never called, so whatever the closure
+/// captured survives the refusal too.
+///
+/// `Debug`, `Display` and `core::error::Error` hold for every `T` and never print the value, so a
+/// caller can pass the refusal up with `?`. Into a `Box<dyn Error>`, `?` also needs `T: 'static`,
+/// as the box may outlive any borrow: a refusal holding a borrowed value, or a closure that
+/// borrows, has to be mapped first, with `into_inner` or into an error of the caller's own.
+/// `Clone`, `PartialEq` and `Eq` hold when `T` has them, and `Send` and `Sync` exactly when `T`
+/// has them.
+///
+/// ```
+/// use generational_table::Table;
+///
+/// let mut t: Table<String, 1> = Table::new();
+/// t.insert("kept".to_string()).unwrap();
+/// let refused = t.insert("refused".to_string()).unwrap_err();
+/// assert_eq!(refused.to_string(), "the table has no free slot");
+/// // The value comes back whole.
+/// assert_eq!(refused.into_inner(), "refused");
+///
+/// // An owned value is `'static`, so `?` boxes its refusal.
+/// fn store(t: &mut Table<String, 1>) -> Result<(), Box<dyn std::error::Error>> {
+///     t.insert("another".to_string())?;
+///     Ok(())
+/// }
+/// assert!(store(&mut t).is_err());
+/// ```
+#[derive(Clone, PartialEq, Eq)]
+pub struct InsertError<T> {
+    refused: T,
+}
+
+impl<T> InsertError<T> {
+    const fn new(refused: T) -> Self {
+        Self { refused }
+    }
+
+    /// What the refused insert was given: the value [`Table::insert`] did not store, or the
+    /// closure [`Table::insert_with_name`] did not call.
+    ///
+    /// ```
+    /// use generational_table::Table;
+    ///
+    /// let mut t: Table<Vec<u8>, 1> = Table::new();
+    /// t.insert(vec![1]).unwrap();
+    /// let buffer = vec![2, 3];
+    /// let back = t.insert(buffer).map_err(|refused| refused.into_inner());
+    /// assert_eq!(back, Err(vec![2, 3]));
+    /// ```
+    pub fn into_inner(self) -> T {
+        self.refused
+    }
+}
+
+/// Prints `InsertError { .. }` for every `T`, never the refused value, so it holds where `T` has no
+/// `Debug`.
+impl<T> fmt::Debug for InsertError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InsertError").finish_non_exhaustive()
+    }
+}
+
+impl<T> fmt::Display for InsertError<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("the table has no free slot")
+    }
+}
+
+impl<T> core::error::Error for InsertError<T> {}
+
+/// The refusal of [`Table::get_disjoint_mut`], one variant for each cause, as the standard
+/// library's `GetDisjointMutError` has for a slice.
+///
+/// ```
+/// use generational_table::{GetDisjointMutError, Table};
+///
+/// let mut t: Table<u32, 4> = Table::new();
+/// let a = t.insert(1).unwrap();
+/// let b = t.insert(2).unwrap();
+/// let repeated = t.get_disjoint_mut([b, a, a]).unwrap_err();
+/// assert!(matches!(repeated, GetDisjointMutError::RepeatedName { first: 1, second: 2, .. }));
+/// t.remove(b);
+/// let refused = t.get_disjoint_mut([a, b]).unwrap_err();
+/// assert!(matches!(refused, GetDisjointMutError::UnresolvedName { position: 1, .. }));
+/// assert_eq!(refused.to_string(), "a name resolves to no entry");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum GetDisjointMutError {
+    /// A name resolves to no entry: its entry was removed, it names a previous occupant of the
+    /// slot, or the table never minted it. The table cannot tell these apart, as
+    /// [`get`](Table::get) cannot.
+    #[non_exhaustive]
+    UnresolvedName {
+        /// The unresolved name's index in the `names` array the caller passed.
+        position: usize,
+    },
+    /// Two of the names are the same name, which would borrow one entry mutably twice.
+    #[non_exhaustive]
+    RepeatedName {
+        /// The index of the earlier of the two names in the `names` array the caller passed.
+        first: usize,
+        /// The index of the later of the two, always greater than `first`.
+        second: usize,
+    },
+}
+
+impl fmt::Display for GetDisjointMutError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::UnresolvedName { .. } => "a name resolves to no entry",
+            Self::RepeatedName { .. } => "a name repeats",
+        })
+    }
+}
+
+impl core::error::Error for GetDisjointMutError {}
+
 /// A fixed-capacity table whose entries are named by [`EntryName<T>`].
 ///
 /// # Examples
@@ -266,7 +389,7 @@ impl<T, const N: usize> Table<T, N> {
     /// assert!(EMPTY.is_empty());
     ///
     /// let mut local: Table<&str, 8> = Table::new();
-    /// assert!(local.insert("first").is_some());
+    /// assert!(local.insert("first").is_ok());
     /// ```
     ///
     /// `N` of 0 does not compile:
@@ -302,9 +425,15 @@ impl<T, const N: usize> Table<T, N> {
         (bits as u32, (bits >> 32) as u32)
     }
 
-    /// Insert `value` and return its name, or `None` if every slot is live or retired. A refused
-    /// `value` is dropped; [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is
-    /// found, and hands the entry its own name.
+    /// Insert `value` and return its name.
+    /// [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is found,
+    /// and hands the entry its own name.
+    ///
+    /// # Errors
+    ///
+    /// [`InsertError`] if every slot is live or retired. The caller observes no change: every
+    /// entry and name stays as it was, and the error hands `value` back through
+    /// [`into_inner`](InsertError::into_inner).
     ///
     /// ```
     /// use generational_table::Table;
@@ -312,15 +441,24 @@ impl<T, const N: usize> Table<T, N> {
     /// let mut t: Table<&str, 1> = Table::new();
     /// let a = t.insert("a").unwrap();
     /// assert_eq!(t.get(a), Some(&"a"));
-    /// assert_eq!(t.insert("b"), None, "a full table refuses");
+    /// let refused = t.insert("b").unwrap_err();
+    /// assert_eq!(refused.into_inner(), "b", "a full table hands the value back");
     /// ```
-    pub fn insert(&mut self, value: T) -> Option<EntryName<T>> {
-        self.insert_with_name(|_| value)
+    pub fn insert(&mut self, value: T) -> Result<EntryName<T>, InsertError<T>> {
+        match self.free_slot() {
+            Some(slot) => Ok(self.occupy(slot, value)),
+            None => Err(InsertError::new(value)),
+        }
     }
 
     /// Insert, minting the entry's name first so the entry can carry it: `f` receives the name
-    /// and returns the value to store. `None` (and `f` never called) if every slot is live or
-    /// retired.
+    /// and returns the value to store.
+    ///
+    /// # Errors
+    ///
+    /// [`InsertError`] if every slot is live or retired. `f` is never called, the caller observes
+    /// no change to any entry or name, and the error hands `f` back through
+    /// [`into_inner`](InsertError::into_inner), with whatever it captured.
     ///
     /// # Examples
     ///
@@ -330,11 +468,25 @@ impl<T, const N: usize> Table<T, N> {
     /// use generational_table::Table;
     ///
     /// let mut t: Table<u32, 2> = Table::new();
-    /// assert!(t.insert_with_name(|_| 1).is_some());
-    /// assert!(t.insert_with_name(|_| 2).is_some());
-    /// assert!(t.insert_with_name(|_| 3).is_none(), "a full table refuses");
+    /// assert!(t.insert_with_name(|_| 1).is_ok());
+    /// assert!(t.insert_with_name(|_| 2).is_ok());
+    /// assert!(t.insert_with_name(|_| 3).is_err(), "a full table refuses");
     /// ```
-    pub fn insert_with_name(&mut self, f: impl FnOnce(EntryName<T>) -> T) -> Option<EntryName<T>> {
+    pub fn insert_with_name<F>(&mut self, f: F) -> Result<EntryName<T>, InsertError<F>>
+    where
+        F: FnOnce(EntryName<T>) -> T,
+    {
+        let Some(slot) = self.free_slot() else {
+            return Err(InsertError::new(f));
+        };
+        // The closure runs before the table changes, so a closure that panics leaves it whole.
+        let value = f(Self::name(slot, self.generations[slot]));
+        Ok(self.occupy(slot, value))
+    }
+
+    /// The lowest slot an insert may fill, found by scanning up from the cursor. `None` when every
+    /// slot is live or retired, and then the cursor parks at `N`, so the next refusal reads no slot.
+    fn free_slot(&mut self) -> Option<usize> {
         let found = self
             .slots
             .iter()
@@ -342,20 +494,24 @@ impl<T, const N: usize> Table<T, N> {
             .enumerate()
             .skip(self.scan_from)
             .find_map(|(slot, (s, &g))| (s.is_none() && g != Self::RETIRED).then_some(slot));
-        let Some(slot) = found else {
+        if found.is_none() {
             // Every slot from the cursor on is live or retired, as every slot below it already is.
             self.scan_from = N;
-            return None;
-        };
+        }
+        found
+    }
+
+    /// Store `value` in `slot`, which [`free_slot`](Self::free_slot) just found, and return its name.
+    fn occupy(&mut self, slot: usize, value: T) -> EntryName<T> {
         let name = Self::name(slot, self.generations[slot]);
-        self.slots[slot] = Some(f(name));
+        self.slots[slot] = Some(value);
         self.live += 1;
         self.scan_from = slot + 1;
         // First-fit, so the free slot found is at most `top`, and this is the only way `top` grows.
         if slot >= self.top {
             self.top = slot + 1;
         }
-        Some(name)
+        name
     }
 
     /// The validated slot index behind a name, or `None` exactly when the name is dead or
@@ -430,9 +586,17 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// [`get_mut`](Self::get_mut) for several names at once: a mutable reference to each entry, in
-    /// the order of `names`, or `None` if any name does not resolve or two names are the same
-    /// name. The cost grows with `M`, not with `N`: the names are sorted by slot, with no
-    /// allocation, and the table is split once between each pair.
+    /// the order of `names`. The cost grows with `M`, not with `N`: the names are sorted by slot,
+    /// with no allocation, and the table is split once between each pair.
+    ///
+    /// # Errors
+    ///
+    /// - [`GetDisjointMutError::UnresolvedName`] if any name resolves to no entry, with the index
+    ///   in `names` of the first such name. It is checked first, so a dead name given twice is
+    ///   refused as dead.
+    /// - [`GetDisjointMutError::RepeatedName`] if every name resolves and two are the same name,
+    ///   with the indices in `names` of the two. When more than one name repeats, which pair is
+    ///   reported is not specified.
     ///
     /// ```
     /// use generational_table::Table;
@@ -448,36 +612,45 @@ impl<T, const N: usize> Table<T, N> {
     /// assert_eq!((accounts.get(alice), accounts.get(bob)), (Some(&70), Some(&50)));
     ///
     /// // The same name twice is refused, as is a dead name.
-    /// assert!(accounts.get_disjoint_mut([alice, alice]).is_none());
+    /// assert!(accounts.get_disjoint_mut([alice, alice]).is_err());
     /// accounts.remove(bob);
-    /// assert!(accounts.get_disjoint_mut([alice, bob]).is_none());
+    /// assert!(accounts.get_disjoint_mut([alice, bob]).is_err());
     /// ```
     pub fn get_disjoint_mut<const M: usize>(
         &mut self,
         names: [EntryName<T>; M],
-    ) -> Option<[&mut T; M]> {
-        // Each name's slot beside its place in `names`, sorted by slot, so a repeat sits next to
+    ) -> Result<[&mut T; M], GetDisjointMutError> {
+        // Each name's slot beside its position in `names`, sorted by slot, so a repeat sits next to
         // its twin and the slots can be split off the table from the low end up.
         let mut slots = [(0, 0); M];
-        for (place, name) in names.into_iter().enumerate() {
-            slots[place] = (self.slot_index(name)?, place);
+        for (position, name) in names.into_iter().enumerate() {
+            let slot = self
+                .slot_index(name)
+                .ok_or(GetDisjointMutError::UnresolvedName { position })?;
+            slots[position] = (slot, position);
         }
+        // The positions differ, so a twin with the same slot sorts after the earlier position.
         slots.sort_unstable();
-        if slots.windows(2).any(|pair| pair[0].0 == pair[1].0) {
-            return None;
+        if let Some(pair) = slots.windows(2).find(|pair| pair[0].0 == pair[1].0) {
+            return Err(GetDisjointMutError::RepeatedName {
+                first: pair[0].1,
+                second: pair[1].1,
+            });
         }
         let mut found: [Option<&mut T>; M] = [const { None }; M];
         let mut rest: &mut [Option<T>] = &mut self.slots;
         let mut first_in_rest = 0;
-        for (slot, place) in slots {
-            let (entry, tail) =
-                core::mem::take(&mut rest)[slot - first_in_rest..].split_first_mut()?;
-            found[place] = entry.as_mut();
+        for (slot, position) in slots {
+            // Every slot resolved and the slots rise strictly, so the split always finds one.
+            let (entry, tail) = core::mem::take(&mut rest)[slot - first_in_rest..]
+                .split_first_mut()
+                .expect("a resolved slot above the last one split lies in the rest");
+            found[position] = entry.as_mut();
             rest = tail;
             first_in_rest = slot + 1;
         }
-        // Every slot resolved above, so every place holds its entry.
-        Some(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
+        // Every slot resolved above, so every position holds its entry.
+        Ok(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
     }
 
     /// Remove and return the entry, bumping the slot's generation: from this moment `name` (and
@@ -531,7 +704,7 @@ impl<T, const N: usize> Table<T, N> {
     /// t.clear();
     /// assert!(t.is_empty());
     /// assert_eq!(t.get(a), None);
-    /// assert_ne!(t.insert(2), Some(a), "the cleared slot mints a new name");
+    /// assert_ne!(t.insert(2).ok(), Some(a), "the cleared slot mints a new name");
     /// ```
     pub fn clear(&mut self) {
         let top = self.top;
@@ -804,7 +977,7 @@ mod tests {
     fn the_first_name_is_zero() {
         let mut t: Table<&str, 8> = Table::new();
         assert_eq!(
-            t.insert_with_name(|_| "boot"),
+            t.insert_with_name(|_| "boot").ok(),
             Some(EntryName::from_bits(0))
         );
         assert_eq!(t.get(EntryName::from_bits(0)), Some(&"boot"));
@@ -856,7 +1029,8 @@ mod tests {
         t.insert_with_name(|_| 1).unwrap();
         t.insert_with_name(|_| 2).unwrap();
         assert_eq!(
-            t.insert_with_name(|_| unreachable!("closure ran on a full table")),
+            t.insert_with_name(|_| unreachable!("closure ran on a full table"))
+                .ok(),
             None
         );
         assert_eq!(t.len(), 2);
@@ -1012,7 +1186,8 @@ mod tests {
         let mut t: Table<u32, 2> = Table::new();
         t.generations = [Table::<u32, 2>::RETIRED; 2];
         assert_eq!(
-            t.insert_with_name(|_| unreachable!("closure ran on a retired table")),
+            t.insert_with_name(|_| unreachable!("closure ran on a retired table"))
+                .ok(),
             None
         );
         assert!(t.is_empty());
@@ -1073,13 +1248,13 @@ mod tests {
         assert_ne!(b, EntryName::NEVER_MINTED);
         t.remove(a);
         t.remove(b);
-        assert_eq!(t.insert_with_name(|_| 3), None, "both slots retired");
+        assert_eq!(t.insert_with_name(|_| 3).ok(), None, "both slots retired");
     }
 
     /// `insert` stores the value under the name `insert_with_name` would have minted, and a full table
-    /// refuses it, dropping it there and then.
+    /// refuses it and hands the same value back, neither dropped nor copied.
     #[test]
-    fn insert_names_the_value_and_a_full_table_drops_it() {
+    fn insert_names_the_value_and_a_full_table_hands_it_back() {
         use std::rc::Rc;
         let mut t: Table<Rc<u32>, 2> = Table::new();
         let a = t.insert(Rc::new(1)).unwrap();
@@ -1089,9 +1264,17 @@ mod tests {
         assert_eq!(t.len(), 2);
 
         let refused = Rc::new(3);
-        assert_eq!(t.insert(Rc::clone(&refused)), None);
-        assert_eq!(Rc::strong_count(&refused), 1, "the refused value was kept");
+        let error = t.insert(Rc::clone(&refused)).unwrap_err();
+        assert_eq!(
+            Rc::strong_count(&refused),
+            2,
+            "the refused value was dropped"
+        );
         assert_eq!(t.len(), 2);
+        let back = error.into_inner();
+        assert!(Rc::ptr_eq(&back, &refused), "a different value came back");
+        drop(back);
+        assert_eq!(Rc::strong_count(&refused), 1);
     }
 
     /// `contains_key` answers exactly what `get` answers.
@@ -1218,7 +1401,7 @@ mod tests {
         let mut t: Table<u32, 4> = Table::new();
         let names: Vec<_> = (0..4).map(|i| t.insert(i).unwrap()).collect();
         assert_eq!(t.scan_from, 4);
-        assert_eq!(t.insert(9), None);
+        assert_eq!(t.insert(9).ok(), None);
         assert_eq!(t.scan_from, 4, "a refused insert moved the cursor");
 
         t.remove(names[2]);
@@ -1242,11 +1425,11 @@ mod tests {
         t.generations = [Table::<u32, 3>::RETIRED, 0, Table::<u32, 3>::RETIRED];
         let only = t.insert(1).unwrap();
         assert_eq!(t.scan_from, 2);
-        assert_eq!(t.insert(2), None);
+        assert_eq!(t.insert(2).ok(), None);
         assert_eq!(t.scan_from, 3);
         t.remove(only);
         assert_eq!(t.scan_from, 1);
-        assert_eq!(t.insert(3).map(|n| n.to_bits() & 0xffff_ffff), Some(1));
+        assert_eq!(t.insert(3).ok().map(|n| n.to_bits() & 0xffff_ffff), Some(1));
     }
 
     /// The table's size is `N * (size_of::<Option<T>>() + 4)` plus three words (the live count,
@@ -1411,8 +1594,8 @@ mod tests {
         );
 
         // The clone keeps minting the names the original would.
-        let next_original = t.clone().insert_with_name(|_| "d".into());
-        assert_eq!(copy.insert_with_name(|_| "d".into()), next_original);
+        let next_original = t.clone().insert_with_name(|_| "d".into()).ok();
+        assert_eq!(copy.insert_with_name(|_| "d".into()).ok(), next_original);
 
         copy.remove(b);
         assert_eq!(
@@ -1483,7 +1666,7 @@ mod tests {
         t.insert(1).unwrap();
         t.retain(|_, _| false);
         assert_eq!(t.generations[0], Table::<u32, 2>::RETIRED);
-        assert_eq!(t.insert(2).map(|n| n.to_bits() & 0xffff_ffff), Some(1));
+        assert_eq!(t.insert(2).ok().map(|n| n.to_bits() & 0xffff_ffff), Some(1));
     }
 
     /// A test that panics partway leaves what it already refused removed, the rest in place, and
@@ -1523,26 +1706,102 @@ mod tests {
         let [only] = t.get_disjoint_mut([names[4]]).unwrap();
         *only = 7;
         assert_eq!(t.get(names[4]), Some(&7));
-        assert_eq!(t.get_disjoint_mut::<0>([]), Some([]));
+        assert_eq!(t.get_disjoint_mut::<0>([]), Ok([]));
     }
 
-    /// Any dead, forged or repeated name refuses the whole borrow.
+    /// Any dead, forged or repeated name refuses the whole borrow, each with its own cause, and a
+    /// dead name outranks a repeat.
     #[test]
     fn get_disjoint_mut_refuses_a_dead_forged_or_repeated_name() {
+        use GetDisjointMutError::{RepeatedName, UnresolvedName};
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(1).unwrap();
         let b = t.insert(2).unwrap();
         let c = t.insert(3).unwrap();
-        assert!(t.get_disjoint_mut([a, b, a]).is_none());
-        assert!(t.get_disjoint_mut([c, c]).is_none());
-        assert!(t.get_disjoint_mut([a, EntryName::NEVER_MINTED]).is_none());
-        assert!(t.get_disjoint_mut([EntryName::from_bits(3), a]).is_none());
+        let repeated = |first, second| RepeatedName { first, second };
+        assert_eq!(t.get_disjoint_mut([a, b, a]).unwrap_err(), repeated(0, 2));
+        assert_eq!(t.get_disjoint_mut([b, c, c]).unwrap_err(), repeated(1, 2));
+        assert_eq!(
+            t.get_disjoint_mut([c, a, b, a]).unwrap_err(),
+            repeated(1, 3),
+            "the positions are the caller's, not the sorted order's"
+        );
+        assert_eq!(
+            t.get_disjoint_mut([a, EntryName::NEVER_MINTED])
+                .unwrap_err(),
+            UnresolvedName { position: 1 }
+        );
+        assert_eq!(
+            t.get_disjoint_mut([EntryName::from_bits(3), a])
+                .unwrap_err(),
+            UnresolvedName { position: 0 }
+        );
         t.remove(b);
         let reused = t.insert(9).unwrap();
-        assert!(
-            t.get_disjoint_mut([b, c]).is_none(),
+        assert_eq!(
+            t.get_disjoint_mut([c, b]).unwrap_err(),
+            UnresolvedName { position: 1 },
             "a dead name reached its slot"
         );
-        assert!(t.get_disjoint_mut([reused, c, a]).is_some());
+        assert_eq!(
+            t.get_disjoint_mut([a, b, a]).unwrap_err(),
+            UnresolvedName { position: 1 }
+        );
+        assert!(t.get_disjoint_mut([reused, c, a]).is_ok());
+    }
+
+    /// The borrow's refusal prints each cause in lower case and is an error.
+    #[test]
+    fn get_disjoint_mut_error_prints_each_cause() {
+        fn is_error<E: core::error::Error + Send + Sync + Copy + 'static>(_: E) {}
+        is_error(GetDisjointMutError::UnresolvedName { position: 0 });
+        assert_eq!(
+            GetDisjointMutError::UnresolvedName { position: 0 }.to_string(),
+            "a name resolves to no entry"
+        );
+        assert_eq!(
+            GetDisjointMutError::RepeatedName {
+                first: 0,
+                second: 1
+            }
+            .to_string(),
+            "a name repeats"
+        );
+    }
+
+    /// A refused `insert_with_name` hands its closure back unrun, with what it captured, and the
+    /// closure fills the slot a later insert finds.
+    #[test]
+    fn insert_with_name_hands_the_closure_back() {
+        let mut t: Table<String, 1> = Table::new();
+        let first = t.insert("first".to_string()).unwrap();
+        let captured = "second".to_string();
+        let refused = t.insert_with_name(move |_| captured).unwrap_err();
+        assert_eq!(t.len(), 1);
+        t.remove(first);
+        let again = t.insert_with_name(refused.into_inner()).unwrap();
+        assert_eq!(t.get(again).map(String::as_str), Some("second"));
+    }
+
+    /// The refusal prints and chains for any `T`, a `T` with no `Debug` included, never prints the
+    /// value, and is `Send` and `Sync` when `T` is.
+    #[test]
+    fn insert_error_prints_without_the_value() {
+        struct Opaque;
+        fn is_error<E: core::error::Error + Send + Sync + 'static>(_: &E) {}
+        let mut t: Table<Opaque, 1> = Table::new();
+        t.insert(Opaque).unwrap();
+        let refused = t.insert(Opaque).unwrap_err();
+        is_error(&refused);
+        assert_eq!(format!("{refused:?}"), "InsertError { .. }");
+        assert_eq!(refused.to_string(), "the table has no free slot");
+        let boxed: Box<dyn core::error::Error> = Box::new(refused);
+        assert!(boxed.source().is_none());
+
+        let mut numbers: Table<u32, 1> = Table::new();
+        numbers.insert(1).unwrap();
+        let refused = numbers.insert(2).unwrap_err();
+        assert_eq!(refused.clone(), refused);
+        assert_ne!(refused, numbers.insert(3).unwrap_err());
     }
 }

@@ -54,10 +54,13 @@ compile where a function wants another table's name. Two tables of the same entr
 type; give each its own entry type (a one-field wrapper is enough) to keep them apart.
 
 Besides `insert_with_name`, `get`, `get_mut` and `remove`, the table has `insert` for a value that does
-not need its own name, `contains_key`, `len`, `is_empty` and `slot_count` (`N`, for
+not need its own name. A full table refuses either insert with an `InsertError`, which implements
+`core::error::Error` and gives back what the insert was given through `into_inner`, so a refused
+value is never dropped. The table also has `contains_key`, `len`, `is_empty` and `slot_count` (`N`, for
 generic code). `clear` removes every entry and kills every name the table held, and `retain`
 removes every entry a test refuses, killing those names. `get_disjoint_mut` borrows several
-entries mutably at once, refusing a dead or repeated name. The walks are
+entries mutably at once, refusing a dead or repeated name with a `GetDisjointMutError` that says
+which. The walks are
 `values`, `values_mut`, `iter` and `iter_mut` (each name with its entry), and
 `iter_from_slot_index`, a sweep that resumes from a slot index after you give a lock back. The walks and
 `clear` cost what the table holds, not what it could hold. Each walk returns a type you can name and
@@ -74,7 +77,7 @@ says nothing about which entry came first.
 
 ## What is proven
 
-Eleven Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
+Thirteen Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
 all inputs up to a stated size. The next section says how to run them.
 
 - `a_removed_name_never_resolves_again`: from any starting generations, the last one before
@@ -98,6 +101,13 @@ all inputs up to a stated size. The next section says how to run them.
 - `the_scan_cursor_keeps_first_fit_order`: from any reachable two-slot table, after any
   operation, no free slot sits below insert's scan cursor, and the next insert fills exactly the
   slot a scan from slot 0 would. The cursor changes what insert reads, never the names it mints.
+- `insert_fills_what_insert_with_name_would_and_hands_a_refusal_back`: from any reachable two-slot
+  table, `insert` mints the name `insert_with_name` would and leaves the table as it would, and
+  the name reaches the value given. A refused `insert` hands back exactly that value and changes
+  no entry, generation, live count or walk bound.
+- `a_refused_borrow_points_at_the_names_that_caused_it`: for three names of any bits against any
+  reachable two-slot table, a refused `get_disjoint_mut` reports the first dead name's position in
+  the caller's array, or two positions that hold the same name, the earlier first.
 - `retain_removes_exactly_what_the_test_refuses`: from any reachable two-slot table and any
   answers, `retain` shows its test each live entry once under its own name, a kept entry still
   resolves, and a refused one resolves nowhere and leaves its slot one generation on.
@@ -136,7 +146,7 @@ cargo kani setup
 cargo kani
 ```
 
-A passing run ends with `Complete - 11 successfully verified harnesses, 0 failures, 11 total.` Above
+A passing run ends with `Complete - 13 successfully verified harnesses, 0 failures, 13 total.` Above
 that line it also prints compiler warnings, a list of unsupported constructs and a few checks
 marked `UNREACHABLE`. None of those is a failure; each harness's own verdict is its
 `VERIFICATION:- SUCCESSFUL` line.
@@ -158,8 +168,9 @@ The minimum Rust version is held by the weekly `msrv` job, which builds and test
 
 ## BUGS
 
-- Capacity is fixed. `insert_with_name` returns `None`, without running its closure, when every slot
-  is live or retired.
+- Capacity is fixed. When every slot is live or retired, `insert` refuses with an `InsertError` that
+  hands the value back, and `insert_with_name` refuses without running its closure and hands the
+  closure back the same way.
 - Generations are 32-bit and saturate; they never wrap. A slot whose generation reaches
   `u32::MAX` retires and never takes an entry again, so the table's capacity shrinks by one. A slot
   retires only after 2^32 - 1 occupants. A loop that does nothing but insert and remove one entry

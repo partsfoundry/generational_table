@@ -8,10 +8,10 @@ bounded by it misses the entry it just took.
 Expected to fail: the harness's assertion that no live entry sits above the walk bound, after an
 insert into a table whose free slot is the one at `top`.
 diff --git a/src/lib.rs b/src/lib.rs
-index c22f635..1968c34 100644
+index 8c17c56..4a3ea39 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -298,7 +298,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -452,7 +452,7 @@ impl<T, const N: usize> Table<T, N> {
          self.live += 1;
          self.scan_from = slot + 1;
          // First-fit, so the free slot found is at most `top`, and this is the only way `top` grows.
@@ -19,4 +19,4 @@ index c22f635..1968c34 100644
 +        if slot > self.top {
              self.top = slot + 1;
          }
-         Some(name)
+         name
