@@ -303,12 +303,12 @@ fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
 }
 
 /// Falsification: replayable `falsifications/verification.a_refused_borrow_points_at_the_names_that_caused_it.patch`
-/// A refused [`Table::get_disjoint_mut`] points at the names that caused it, by their places in
-/// the caller's array, whatever order the slots sort in. For three names of any bits, against any
-/// reachable table: `DeadName { place }` names the first name, in the caller's order, that
-/// resolves to nothing, and every name before it resolves; `RepeatedName { first, second }` comes
-/// only when every name resolves, with `first < second` and the two places holding the same name;
-/// and a borrow that succeeds was given live names, no two the same.
+/// A refused [`Table::get_disjoint_mut`] points at the names that caused it, by their positions
+/// in the caller's array, whatever order the slots sort in. For three names of any bits, against
+/// any reachable table: `UnresolvedName { position }` names the first name, in the caller's order,
+/// that resolves to nothing, and every name before it resolves; `RepeatedName { first, second }`
+/// comes only when every name resolves, with `first < second` and the two positions holding the
+/// same name; and a borrow that succeeds was given live names, no two the same.
 #[kani::proof]
 #[kani::unwind(4)]
 fn a_refused_borrow_points_at_the_names_that_caused_it() {
@@ -320,12 +320,15 @@ fn a_refused_borrow_points_at_the_names_that_caused_it() {
     ];
     let outcome = t.get_disjoint_mut(names).map(|_| ());
     match outcome {
-        Err(GetDisjointMutError::DeadName { place }) => {
-            kani::cover!(place == 2, "a dead name behind two live ones");
-            assert!(place < 3);
-            assert!(!t.contains_key(names[place]), "the place holds a live name");
-            for earlier in 0..place {
-                assert!(t.contains_key(names[earlier]), "an earlier name is dead");
+        Err(GetDisjointMutError::UnresolvedName { position }) => {
+            kani::cover!(position == 2, "a dead name behind two live ones");
+            assert!(position < 3);
+            assert!(
+                !t.contains_key(names[position]),
+                "the position holds a live name"
+            );
+            for earlier in &names[..position] {
+                assert!(t.contains_key(*earlier), "an earlier name is dead");
             }
         }
         Err(GetDisjointMutError::RepeatedName { first, second }) => {
@@ -333,16 +336,16 @@ fn a_refused_borrow_points_at_the_names_that_caused_it() {
             assert!(first < second && second < 3);
             assert_eq!(
                 names[first], names[second],
-                "the places hold different names"
+                "the positions hold different names"
             );
             for name in names {
                 assert!(t.contains_key(name), "a repeat outranked a dead name");
             }
         }
         Ok(()) => {
-            for (place, name) in names.into_iter().enumerate() {
+            for (position, name) in names.into_iter().enumerate() {
                 assert!(t.contains_key(name));
-                for other in &names[place + 1..] {
+                for other in &names[position + 1..] {
                     assert_ne!(name, *other);
                 }
             }

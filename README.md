@@ -106,8 +106,8 @@ all inputs up to a stated size. The next section says how to run them.
   the name reaches the value given. A refused `insert` hands back exactly that value and changes
   no entry, generation, live count or walk bound.
 - `a_refused_borrow_points_at_the_names_that_caused_it`: for three names of any bits against any
-  reachable two-slot table, a refused `get_disjoint_mut` reports the first dead name's place in
-  the caller's array, or two places that hold the same name, the earlier first.
+  reachable two-slot table, a refused `get_disjoint_mut` reports the first dead name's position in
+  the caller's array, or two positions that hold the same name, the earlier first.
 - `retain_removes_exactly_what_the_test_refuses`: from any reachable two-slot table and any
   answers, `retain` shows its test each live entry once under its own name, a kept entry still
   resolves, and a refused one resolves nowhere and leaves its slot one generation on.

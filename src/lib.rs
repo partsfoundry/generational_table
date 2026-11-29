@@ -289,7 +289,7 @@ impl<T> core::error::Error for InsertError<T> {}
 /// assert!(matches!(repeated, GetDisjointMutError::RepeatedName { first: 1, second: 2, .. }));
 /// t.remove(b);
 /// let refused = t.get_disjoint_mut([a, b]).unwrap_err();
-/// assert!(matches!(refused, GetDisjointMutError::DeadName { place: 1, .. }));
+/// assert!(matches!(refused, GetDisjointMutError::UnresolvedName { position: 1, .. }));
 /// assert_eq!(refused.to_string(), "a name resolves to no entry");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -299,9 +299,9 @@ pub enum GetDisjointMutError {
     /// slot, or the table never minted it. The table cannot tell these apart, as
     /// [`get`](Table::get) cannot.
     #[non_exhaustive]
-    DeadName {
-        /// The dead name's index in the `names` array the caller passed.
-        place: usize,
+    UnresolvedName {
+        /// The unresolved name's index in the `names` array the caller passed.
+        position: usize,
     },
     /// Two of the names are the same name, which would borrow one entry mutably twice.
     #[non_exhaustive]
@@ -316,7 +316,7 @@ pub enum GetDisjointMutError {
 impl fmt::Display for GetDisjointMutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::DeadName { .. } => "a name resolves to no entry",
+            Self::UnresolvedName { .. } => "a name resolves to no entry",
             Self::RepeatedName { .. } => "a name repeats",
         })
     }
@@ -591,8 +591,8 @@ impl<T, const N: usize> Table<T, N> {
     ///
     /// # Errors
     ///
-    /// - [`GetDisjointMutError::DeadName`] if any name resolves to no entry, with the index in
-    ///   `names` of the first such name. It is checked first, so a dead name given twice is
+    /// - [`GetDisjointMutError::UnresolvedName`] if any name resolves to no entry, with the index
+    ///   in `names` of the first such name. It is checked first, so a dead name given twice is
     ///   refused as dead.
     /// - [`GetDisjointMutError::RepeatedName`] if every name resolves and two are the same name,
     ///   with the indices in `names` of the two. When more than one name repeats, which pair is
@@ -620,16 +620,16 @@ impl<T, const N: usize> Table<T, N> {
         &mut self,
         names: [EntryName<T>; M],
     ) -> Result<[&mut T; M], GetDisjointMutError> {
-        // Each name's slot beside its place in `names`, sorted by slot, so a repeat sits next to
+        // Each name's slot beside its position in `names`, sorted by slot, so a repeat sits next to
         // its twin and the slots can be split off the table from the low end up.
         let mut slots = [(0, 0); M];
-        for (place, name) in names.into_iter().enumerate() {
+        for (position, name) in names.into_iter().enumerate() {
             let slot = self
                 .slot_index(name)
-                .ok_or(GetDisjointMutError::DeadName { place })?;
-            slots[place] = (slot, place);
+                .ok_or(GetDisjointMutError::UnresolvedName { position })?;
+            slots[position] = (slot, position);
         }
-        // The places differ, so a twin with the same slot sorts after the earlier place.
+        // The positions differ, so a twin with the same slot sorts after the earlier position.
         slots.sort_unstable();
         if let Some(pair) = slots.windows(2).find(|pair| pair[0].0 == pair[1].0) {
             return Err(GetDisjointMutError::RepeatedName {
@@ -640,16 +640,16 @@ impl<T, const N: usize> Table<T, N> {
         let mut found: [Option<&mut T>; M] = [const { None }; M];
         let mut rest: &mut [Option<T>] = &mut self.slots;
         let mut first_in_rest = 0;
-        for (slot, place) in slots {
+        for (slot, position) in slots {
             // Every slot resolved and the slots rise strictly, so the split always finds one.
             let (entry, tail) = core::mem::take(&mut rest)[slot - first_in_rest..]
                 .split_first_mut()
                 .expect("a resolved slot above the last one split lies in the rest");
-            found[place] = entry.as_mut();
+            found[position] = entry.as_mut();
             rest = tail;
             first_in_rest = slot + 1;
         }
-        // Every slot resolved above, so every place holds its entry.
+        // Every slot resolved above, so every position holds its entry.
         Ok(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
     }
 
@@ -1713,7 +1713,7 @@ mod tests {
     /// dead name outranks a repeat.
     #[test]
     fn get_disjoint_mut_refuses_a_dead_forged_or_repeated_name() {
-        use GetDisjointMutError::{DeadName, RepeatedName};
+        use GetDisjointMutError::{RepeatedName, UnresolvedName};
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(1).unwrap();
         let b = t.insert(2).unwrap();
@@ -1724,28 +1724,28 @@ mod tests {
         assert_eq!(
             t.get_disjoint_mut([c, a, b, a]).unwrap_err(),
             repeated(1, 3),
-            "the places are the caller's, not the sorted order's"
+            "the positions are the caller's, not the sorted order's"
         );
         assert_eq!(
             t.get_disjoint_mut([a, EntryName::NEVER_MINTED])
                 .unwrap_err(),
-            DeadName { place: 1 }
+            UnresolvedName { position: 1 }
         );
         assert_eq!(
             t.get_disjoint_mut([EntryName::from_bits(3), a])
                 .unwrap_err(),
-            DeadName { place: 0 }
+            UnresolvedName { position: 0 }
         );
         t.remove(b);
         let reused = t.insert(9).unwrap();
         assert_eq!(
             t.get_disjoint_mut([c, b]).unwrap_err(),
-            DeadName { place: 1 },
+            UnresolvedName { position: 1 },
             "a dead name reached its slot"
         );
         assert_eq!(
             t.get_disjoint_mut([a, b, a]).unwrap_err(),
-            DeadName { place: 1 }
+            UnresolvedName { position: 1 }
         );
         assert!(t.get_disjoint_mut([reused, c, a]).is_ok());
     }
@@ -1754,9 +1754,9 @@ mod tests {
     #[test]
     fn get_disjoint_mut_error_prints_each_cause() {
         fn is_error<E: core::error::Error + Send + Sync + Copy + 'static>(_: E) {}
-        is_error(GetDisjointMutError::DeadName { place: 0 });
+        is_error(GetDisjointMutError::UnresolvedName { position: 0 });
         assert_eq!(
-            GetDisjointMutError::DeadName { place: 0 }.to_string(),
+            GetDisjointMutError::UnresolvedName { position: 0 }.to_string(),
             "a name resolves to no entry"
         );
         assert_eq!(

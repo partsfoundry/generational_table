@@ -1,28 +1,28 @@
 Falsifies `generational_table::verification::a_refused_borrow_points_at_the_names_that_caused_it`.
 
-The defect, one in each refusal. A dead name's place counts from one, as a message to a person
+The defect, one in each refusal. A dead name's position counts from one, as a message to a person
 would ("the second name"), so it points one past the name that caused it. A repeat reports where
 the twins sit in the sorted array instead of where the caller put them: the pair is found at
-neighbouring positions after the sort, and those positions read as the answer, but the sort
+neighboring positions after the sort, and those positions read as the answer, but the sort
 moved the names, so they point at the caller's names only when the repeat was already adjacent
 and in order.
 
-Expected to fail: on a dead name, the harness's assertions that the place is below three, that
+Expected to fail: on a dead name, the harness's assertions that the position is below three, that
 it holds a dead name and that every name before it resolves; on a repeat, its assertion that the
-two places hold the same name, when another name sits between the twins.
+two positions hold the same name, when another name sits between the twins.
 diff --git a/src/lib.rs b/src/lib.rs
 index 96a9007..5c75305 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -626,15 +626,15 @@ impl<T, const N: usize> Table<T, N> {
-         for (place, name) in names.into_iter().enumerate() {
+         for (position, name) in names.into_iter().enumerate() {
              let slot = self
                  .slot_index(name)
--                .ok_or(GetDisjointMutError::DeadName { place })?;
-+                .ok_or(GetDisjointMutError::DeadName { place: place + 1 })?;
-             slots[place] = (slot, place);
+-                .ok_or(GetDisjointMutError::UnresolvedName { position })?;
++                .ok_or(GetDisjointMutError::UnresolvedName { position: position + 1 })?;
+             slots[position] = (slot, position);
          }
-         // The places differ, so a twin with the same slot sorts after the earlier place.
+         // The positions differ, so a twin with the same slot sorts after the earlier position.
          slots.sort_unstable();
 -        if let Some(pair) = slots.windows(2).find(|pair| pair[0].0 == pair[1].0) {
 +        if let Some(at) = slots.windows(2).position(|pair| pair[0].0 == pair[1].0) {

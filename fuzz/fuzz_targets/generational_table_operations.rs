@@ -122,17 +122,20 @@ fuzz_target!(|data: &[u8]| {
                     .get_disjoint_mut(bits.map(EntryName::from_bits))
                     .map(|entries| entries.map(|e| e.0));
                 match outcome {
-                    Err(GetDisjointMutError::DeadName { place, .. }) => {
+                    Err(GetDisjointMutError::UnresolvedName { position, .. }) => {
                         assert_eq!(
-                            Some(place),
+                            Some(position),
                             first_dead,
-                            "the place is not the first dead name"
+                            "the position is not the first dead name"
                         );
                     }
                     Err(GetDisjointMutError::RepeatedName { first, second, .. }) => {
                         assert_eq!(first_dead, None, "a repeat outranked a dead name");
                         assert!(first < second && second < 3);
-                        assert_eq!(bits[first], bits[second], "the places hold different names");
+                        assert_eq!(
+                            bits[first], bits[second],
+                            "the positions hold different names"
+                        );
                     }
                     Err(_) => unreachable!("a cause this target does not know"),
                     Ok(held) => {
