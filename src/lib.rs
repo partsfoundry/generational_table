@@ -633,7 +633,7 @@ impl<T, const N: usize> Table<T, N> {
             // Every slot resolved and the slots rise strictly, so the split always finds one.
             let (entry, tail) = core::mem::take(&mut rest)[slot - first_in_rest..]
                 .split_first_mut()
-                .ok_or(GetDisjointMutError::DeadName { place })?;
+                .expect("a resolved slot above the last one split lies in the rest");
             found[place] = entry.as_mut();
             rest = tail;
             first_in_rest = slot + 1;
