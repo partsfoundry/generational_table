@@ -11,19 +11,19 @@ first operation fills a slot that sits at `RETIRED`; and on the second operation
 occupant, its assertion that the dead name's slot generation stays above the name's, when the
 bump wraps it to 0.
 diff --git a/src/lib.rs b/src/lib.rs
-index c22f635..849a2d5 100644
+index 8c17c56..12723e2 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -287,7 +287,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -437,7 +437,7 @@ impl<T, const N: usize> Table<T, N> {
              .zip(&self.generations)
              .enumerate()
              .skip(self.scan_from)
 -            .find_map(|(slot, (s, &g))| (s.is_none() && g != Self::RETIRED).then_some(slot));
 +            .find_map(|(slot, (s, _))| s.is_none().then_some(slot));
-         let Some(slot) = found else {
+         if found.is_none() {
              // Every slot from the cursor on is live or retired, as every slot below it already is.
              self.scan_from = N;
-@@ -346,7 +346,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -596,7 +596,7 @@ impl<T, const N: usize> Table<T, N> {
      pub fn remove(&mut self, name: EntryName<T>) -> Option<T> {
          let slot = self.slot_index(name)?;
          let value = self.slots[slot].take()?;
