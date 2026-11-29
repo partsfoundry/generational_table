@@ -419,8 +419,9 @@ impl<T, const N: usize> Table<T, N> {
     ///
     /// # Errors
     ///
-    /// [`InsertError`] if every slot is live or retired. The table is unchanged, and the error
-    /// hands `value` back through [`into_inner`](InsertError::into_inner).
+    /// [`InsertError`] if every slot is live or retired. The caller observes no change: every
+    /// entry and name stays as it was, and the error hands `value` back through
+    /// [`into_inner`](InsertError::into_inner).
     /// [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is found,
     /// and hands the entry its own name.
     ///
@@ -445,9 +446,9 @@ impl<T, const N: usize> Table<T, N> {
     ///
     /// # Errors
     ///
-    /// [`InsertError`] if every slot is live or retired. `f` is never called, the table is
-    /// unchanged, and the error hands `f` back through [`into_inner`](InsertError::into_inner),
-    /// with whatever it captured.
+    /// [`InsertError`] if every slot is live or retired. `f` is never called, the caller observes
+    /// no change to any entry or name, and the error hands `f` back through
+    /// [`into_inner`](InsertError::into_inner), with whatever it captured.
     ///
     /// # Examples
     ///
