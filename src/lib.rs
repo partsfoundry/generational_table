@@ -210,8 +210,11 @@ impl<T> fmt::Debug for EntryName<T> {
 /// captured survives the refusal too.
 ///
 /// `Debug`, `Display` and `core::error::Error` hold for every `T` and never print the value, so a
-/// caller can pass the refusal up with `?`. `Clone`, `PartialEq` and `Eq` hold when `T` has them,
-/// and `Send` and `Sync` exactly when `T` has them.
+/// caller can pass the refusal up with `?`. Into a `Box<dyn Error>`, `?` also needs `T: 'static`,
+/// as the box may outlive any borrow: a refusal holding a borrowed value, or a closure that
+/// borrows, has to be mapped first, with `into_inner` or into an error of the caller's own.
+/// `Clone`, `PartialEq` and `Eq` hold when `T` has them, and `Send` and `Sync` exactly when `T`
+/// has them.
 ///
 /// ```
 /// use generational_table::Table;
@@ -222,6 +225,13 @@ impl<T> fmt::Debug for EntryName<T> {
 /// assert_eq!(refused.to_string(), "the table has no free slot");
 /// // The value comes back whole.
 /// assert_eq!(refused.into_inner(), "refused");
+///
+/// // An owned value is `'static`, so `?` boxes its refusal.
+/// fn store(t: &mut Table<String, 1>) -> Result<(), Box<dyn std::error::Error>> {
+///     t.insert("another".to_string())?;
+///     Ok(())
+/// }
+/// assert!(store(&mut t).is_err());
 /// ```
 #[derive(Clone, PartialEq, Eq)]
 pub struct InsertError<T> {
