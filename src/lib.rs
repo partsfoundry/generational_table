@@ -22,8 +22,7 @@
 //! - `N` is between 1 and `u32::MAX`; [`Table::new`] refuses any other `N` at compile time.
 //! - The table is an array of `N` slots held inline, so a large table built as a local sits on the
 //!   stack. Put a large one in a `static`, which `new`, a `const fn`, can initialize.
-//! - Capacity is fixed: [`Table::insert`] refuses with an [`InsertError`] that hands the value
-//!   back when no slot is free to take.
+//! - Capacity is fixed: a full table refuses an insert with an [`InsertError`] that holds the value.
 //! - Generations are 32-bit and never wrap. A slot whose generation reaches `u32::MAX` retires:
 //!   it is never filled again, so the table's capacity shrinks by one. A slot retires only after
 //!   2^32 - 1 occupants of that slot; a loop of nothing but one insert and one remove, about 8
@@ -39,8 +38,6 @@
 //! name. It has no `Default` beyond [`Table::new`]'s empty table, no `PartialEq` and no `Hash`.
 //! `EntryName<T>` implements `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and
 //! `Debug` for every `T`, and no `Default`: every `u64` is a name, so none is the default.
-//! [`InsertError<T>`] implements `Debug`, `Display` and `core::error::Error` for every `T`, and
-//! `Clone`, `PartialEq` and `Eq` when `T` does. [`GetDisjointMutError`] implements those and `Copy`.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
