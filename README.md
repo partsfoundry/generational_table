@@ -77,7 +77,7 @@ says nothing about which entry came first.
 
 ## What is proven
 
-Eleven Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
+Twelve Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
 all inputs up to a stated size. The next section says how to run them.
 
 - `a_removed_name_never_resolves_again`: from any starting generations, the last one before
@@ -101,6 +101,10 @@ all inputs up to a stated size. The next section says how to run them.
 - `the_scan_cursor_keeps_first_fit_order`: from any reachable two-slot table, after any
   operation, no free slot sits below insert's scan cursor, and the next insert fills exactly the
   slot a scan from slot 0 would. The cursor changes what insert reads, never the names it mints.
+- `insert_fills_what_insert_with_name_would_and_hands_a_refusal_back`: from any reachable two-slot
+  table, `insert` mints the name `insert_with_name` would and leaves the table as it would, and
+  the name reaches the value given. A refused `insert` hands back exactly that value and changes
+  no entry or generation.
 - `retain_removes_exactly_what_the_test_refuses`: from any reachable two-slot table and any
   answers, `retain` shows its test each live entry once under its own name, a kept entry still
   resolves, and a refused one resolves nowhere and leaves its slot one generation on.
@@ -139,7 +143,7 @@ cargo kani setup
 cargo kani
 ```
 
-A passing run ends with `Complete - 11 successfully verified harnesses, 0 failures, 11 total.` Above
+A passing run ends with `Complete - 12 successfully verified harnesses, 0 failures, 12 total.` Above
 that line it also prints compiler warnings, a list of unsupported constructs and a few checks
 marked `UNREACHABLE`. None of those is a failure; each harness's own verdict is its
 `VERIFICATION:- SUCCESSFUL` line.

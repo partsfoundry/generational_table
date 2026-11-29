@@ -1,0 +1,23 @@
+Falsifies `generational_table::verification::insert_fills_what_insert_with_name_would_and_hands_a_refusal_back`.
+
+The defect: insert finds its slot with a plain search for the first empty one instead of the scan
+it shares with insert_with_name. An empty slot looks free, and the search reads as the simple
+spelling of first fit, but it does not pass over a retired slot, so insert fills a slot whose
+generation can never move again while insert_with_name still refuses it. Every other harness
+inserts through insert_with_name, so none of them sees it.
+
+Expected to fail: the harness's assertion that insert_with_name on a clone mints the same name,
+when slot 0 is empty and retired.
+diff --git a/src/lib.rs b/src/lib.rs
+index 85aa5ff..d9e9eaa 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -435,7 +435,7 @@ impl<T, const N: usize> Table<T, N> {
+     /// assert_eq!(refused.into_inner(), "b", "a full table hands the value back");
+     /// ```
+     pub fn insert(&mut self, value: T) -> Result<EntryName<T>, InsertError<T>> {
+-        match self.free_slot() {
++        match self.slots.iter().position(Option::is_none) {
+             Some(slot) => Ok(self.occupy(slot, value)),
+             None => Err(InsertError::new(value)),
+         }

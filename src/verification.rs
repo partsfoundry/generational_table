@@ -249,6 +249,55 @@ fn a_name_the_table_never_minted_resolves_to_nothing() {
     }
 }
 
+/// Falsification: replayable `falsifications/verification.insert_fills_what_insert_with_name_would_and_hands_a_refusal_back.patch`
+/// `insert` is `insert_with_name` with the value already made. From any reachable table it fills
+/// the slot `insert_with_name` would, under the same name, leaving the two tables alike, and the
+/// name reaches the value given. When it refuses, so does `insert_with_name`, the error hands back
+/// exactly the value given, and no entry or generation changes.
+#[kani::proof]
+#[kani::unwind(3)]
+fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
+    let mut t = any_reachable_table();
+    let mut twin = t.clone();
+    let (slots, generations, live) = (t.slots, t.generations, t.live);
+    let value: u8 = kani::any();
+    match t.insert(value) {
+        Ok(name) => {
+            kani::cover!(
+                name.to_bits() & 0xffff_ffff == 1,
+                "an insert past a taken slot"
+            );
+            assert_eq!(twin.insert_with_name(|_| value).ok(), Some(name));
+            for slot in 0..2 {
+                assert_eq!(t.slots[slot], twin.slots[slot]);
+                assert_eq!(t.generations[slot], twin.generations[slot]);
+            }
+            assert_eq!((t.live, t.top), (twin.live, twin.top));
+            assert_eq!(t.get(name), Some(&value), "the name reaches another value");
+        }
+        Err(refused) => {
+            kani::cover!(true, "a refused insert");
+            assert!(twin.insert_with_name(|_| value).is_err());
+            assert_eq!(
+                refused.into_inner(),
+                value,
+                "the refusal handed back another value"
+            );
+            for slot in 0..2 {
+                assert_eq!(
+                    t.slots[slot], slots[slot],
+                    "a refused insert changed an entry"
+                );
+                assert_eq!(
+                    t.generations[slot], generations[slot],
+                    "a refused insert changed a generation"
+                );
+            }
+            assert_eq!(t.live, live);
+        }
+    }
+}
+
 /// Falsification: replayable `falsifications/verification.a_bounded_walk_yields_every_live_entry.patch`
 /// The occupancy bound never hides a live entry. Fill three slots, remove an arbitrary subset
 /// (all eight, holes under a live entry and the empty table included), and every walk must
