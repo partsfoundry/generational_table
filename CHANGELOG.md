@@ -3,7 +3,7 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
-## Unreleased
+## 0.1.0-pre.6
 
 - Breaking: `Table::insert` returns `Result<EntryName<T>, InsertError<T>>` in place of
   `Option<EntryName<T>>`. A full table no longer drops the value it refused: `InsertError::into_inner`
