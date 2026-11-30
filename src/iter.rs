@@ -128,6 +128,17 @@ impl<'a, T> Values<'a, T> {
 impl<'a, T> Iterator for Values<'a, T> {
     type Item = &'a T;
 
+    /// The walk as one pass over the slots left, which `sum`, `count`, `max` and every other
+    /// consuming adapter take. The default `fold` calls `next`, whose search for the next occupied
+    /// slot is a loop inside the caller's loop, and a model checker unrolls the inner loop once for
+    /// every turn of the outer one. One flat pass gives the same entries in the same order.
+    fn fold<B, G>(self, initial: B, g: G) -> B
+    where
+        G: FnMut(B, Self::Item) -> B,
+    {
+        self.live.slots.filter_map(Option::as_ref).fold(initial, g)
+    }
+
     fn next(&mut self) -> Option<&'a T> {
         if self.remaining == 0 {
             return None;
@@ -248,6 +259,25 @@ impl<'a, T> Iter<'a, T> {
 
 impl<'a, T> Iterator for Iter<'a, T> {
     type Item = (EntryName<T>, &'a T);
+
+    /// One flat pass over the slots left, for the reason [`Values`] gives for its own `fold`.
+    fn fold<B, G>(self, initial: B, g: G) -> B
+    where
+        G: FnMut(B, Self::Item) -> B,
+    {
+        let front = self.live.front;
+        let generations = self.live.generations.as_slice();
+        self.live
+            .slots
+            .enumerate()
+            .filter_map(|(offset, entry)| {
+                entry.as_ref().map(|value| {
+                    let slot = front + offset;
+                    (EntryName::new(slot, generations[offset]), value)
+                })
+            })
+            .fold(initial, g)
+    }
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.remaining == 0 {

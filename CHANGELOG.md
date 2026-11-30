@@ -11,6 +11,12 @@ sentence beside it.
   mints. The documentation no longer states how the crate packs the generation and the slot into the
   word, which word a fresh table's first insert gets, or which of two names sorts first, so a later
   incompatible release may change them. Behavior stays the same.
+- `Iter` and `Values` implement `fold` as one pass over the slots left, so `sum`, `count`, `max`
+  and the other consuming adapters no longer search for each occupied slot with a loop inside their
+  own. They yield the same entries in the same order. A model checker that unrolls loops no longer
+  unrolls that inner search once per turn of the outer loop: a proof that sums a filtered walk of a
+  two-slot table needed 656,324 program steps through `next` and 185,236 through the new
+  `fold`.
 
 ## 0.1.0-pre.6
 
