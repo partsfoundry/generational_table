@@ -1029,6 +1029,46 @@ mod tests {
         assert!(saw_a && saw_c, "iter must yield every live entry");
     }
 
+    /// `fold` on `iter` and `values` yields what `next` yields, in the same order, from a fresh
+    /// walk and from one already advanced at either end.
+    #[test]
+    fn fold_yields_what_next_yields() {
+        let mut t: Table<u32, 8> = Table::new();
+        let names: Vec<_> = (0..6).map(|v| t.insert(v).unwrap()).collect();
+        t.remove(names[0]);
+        t.remove(names[2]);
+        t.remove(names[5]);
+        // A `for` loop calls `next`, never `fold`.
+        fn by_next<I: Iterator>(walk: I) -> Vec<I::Item> {
+            let mut out = Vec::new();
+            for item in walk {
+                out.push(item);
+            }
+            out
+        }
+        fn by_fold<I: Iterator>(walk: I) -> Vec<I::Item> {
+            walk.fold(Vec::new(), |mut out, item| {
+                out.push(item);
+                out
+            })
+        }
+        assert_eq!(by_fold(t.iter()), by_next(t.iter()));
+        let mut front = t.iter();
+        front.next();
+        assert_eq!(by_fold(front.clone()), by_next(front));
+        let mut back = t.iter();
+        back.next_back();
+        assert_eq!(by_fold(back.clone()), by_next(back));
+
+        assert_eq!(by_fold(t.values()), by_next(t.values()));
+        let mut values = t.values();
+        values.next_back();
+        assert_eq!(by_fold(values.clone()), by_next(values));
+        let mut values = t.values();
+        values.next();
+        assert_eq!(values.copied().sum::<u32>(), 3 + 4);
+    }
+
     #[test]
     fn a_full_table_refuses_and_does_not_call_the_closure() {
         let mut t: Table<u32, 2> = Table::new();
