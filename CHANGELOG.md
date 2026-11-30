@@ -14,9 +14,8 @@ sentence beside it.
 - `Iter` and `Values` implement `fold` as one pass over the slots left, so `sum`, `count`, `max`
   and the other consuming adapters no longer search for each occupied slot with a loop inside their
   own. They yield the same entries in the same order. A model checker that unrolls loops no longer
-  unrolls that inner search once per turn of the outer loop: a proof that sums a filtered walk of a
-  two-slot table needed 656,324 program steps through `next` and 185,236 through the new
-  `fold`.
+  unrolls that inner search once per turn of the outer loop. A proof that sums a filtered walk of a
+  two-slot table needed 656,324 program steps through `next` and 185,236 through the new `fold`.
 
 ## 0.1.0-pre.6
 
