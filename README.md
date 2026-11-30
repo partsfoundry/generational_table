@@ -1,5 +1,7 @@
 # generational_table
 
+[![crates.io](https://img.shields.io/crates/v/generational_table.svg)](https://crates.io/crates/generational_table)
+[![docs.rs](https://img.shields.io/docsrs/generational_table)](https://docs.rs/generational_table)
 [![check](https://github.com/partsfoundry/generational_table/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/partsfoundry/generational_table/actions/workflows/ci.yml?query=branch%3Amain)
 [![proofs](https://github.com/partsfoundry/generational_table/actions/workflows/proofs.yml/badge.svg?branch=main)](https://github.com/partsfoundry/generational_table/actions/workflows/proofs.yml?query=branch%3Amain)
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/generational_table#license)
@@ -17,6 +19,14 @@ to fail safely rather than dangle or reach somebody else's record. It is not for
 past a capacity known up front; see the comparison below.
 
 ## EXAMPLES
+
+Add the crate to a project:
+
+```sh
+cargo add generational_table
+```
+
+Then:
 
 ```rust
 use generational_table::Table;
