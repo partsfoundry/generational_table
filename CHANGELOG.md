@@ -3,7 +3,7 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
-## Unreleased
+## 0.1.0-pre.7
 
 - The documentation of `EntryName` makes three promises about its word. `from_bits` of `to_bits`
   gives back the same name within semver-compatible versions. `from_bits` accepts every `u64`, and a
