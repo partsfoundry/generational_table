@@ -139,7 +139,7 @@ cargo test
 ```
 
 `cargo test` runs the unit tests, the documentation tests (this README's example among them) and
-one test that must fail to compile.
+two tests that must fail to compile.
 
 The proofs need Kani, which `rustup` does not install. CI uses version 0.68.0, and another version
 may verify differently. The setup step downloads a model checker, so it needs network access.
