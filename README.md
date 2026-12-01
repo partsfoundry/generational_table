@@ -250,7 +250,7 @@ array. It also offers vectors, deques, maps and arenas. It uses `unsafe` code th
 and its changelog cites Miri, the Rust interpreter that detects undefined behavior. Its `new` is not
 `const`. The published source has tests and no proofs or fuzzing.
 
-`heapless` 0.9.3 has no generational table. It has fixed-capacity vectors, maps and queues with
+`heapless` 0.9.4 has no generational table. It has fixed-capacity vectors, maps and queues with
 `const` constructors, and its object pool hands out owning `Object` pointers rather than integer
 names. `generational-arena` 0.2.9 forbids `unsafe` code but keeps its entries in a `Vec`, and
 `stable-vec` 0.4.3 keeps a `Vec` with no generations.
