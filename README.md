@@ -208,11 +208,11 @@ The minimum Rust version is held by the weekly `msrv` job, which builds and test
 
 ## How it differs from slab, slotmap, thunderdome, slots and coca
 
-`slab` is where most programs meet this shape: a `Vec` of slots, each entry named by a plain
+`slab` 0.4.12 is where most programs meet this shape: a `Vec` of slots, each entry named by a plain
 `usize` with no generation. An index kept after its entry is removed reaches whatever the slot
 holds next, which is the mistake this crate's names refuse.
 
-`slotmap` and `thunderdome` are the established, growable members of this family, and for most
+`slotmap` 1.1.1 and `thunderdome` 0.6.1 are the established, growable members of this family, and for most
 programs one of them is the right choice. They keep their entries in a `Vec`, so they need an
 allocator and grow without bound, and neither fixes its capacity at compile time. Their
 generations wrap, `slotmap` after 2^31 reuses of a slot and `thunderdome` after 2^32 - 1, so
@@ -250,10 +250,14 @@ array. It also offers vectors, deques, maps and arenas. It uses `unsafe` code th
 and its changelog cites Miri, the Rust interpreter that detects undefined behavior. Its `new` is not
 `const`. The published source has tests and no proofs or fuzzing.
 
-`heapless` 0.9.3 has no generational table. It has fixed-capacity vectors, maps and queues with
+`heapless` 0.9.4 has no generational table. It has fixed-capacity vectors, maps and queues with
 `const` constructors, and its object pool hands out owning `Object` pointers rather than integer
 names. `generational-arena` 0.2.9 forbids `unsafe` code but keeps its entries in a `Vec`, and
 `stable-vec` 0.4.3 keeps a `Vec` with no generations.
+
+Each claim above describes the version it names.
+[`docs/compared-crates.toml`](docs/compared-crates.toml) records the date of each reading; a weekly
+check opens an issue when one of these crates releases a newer version.
 
 ## Minimum Rust version
 
