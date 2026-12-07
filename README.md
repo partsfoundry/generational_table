@@ -7,8 +7,8 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/generational_table#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.85%2B-blue.svg)](https://github.com/partsfoundry/generational_table/blob/main/Cargo.toml)
 
-A fixed-capacity table that gives each entry a typed `u64` key, so a key outlives nothing it was
-minted for. Removing an entry raises its slot's generation, and every copy of the old key then
+A fixed-capacity table that gives each entry a typed `u64` key, so a key never outlives its
+entry. Removing an entry raises its slot's generation, and every copy of the old key then
 resolves to `None` for good, whether or not the slot holds a new entry. The table is an array
 of `N` slots chosen at compile time: it is `no_std`, needs no allocator, has no dependency, and
 forbids `unsafe` code. Game engines call the same shape a slotmap.
@@ -255,7 +255,7 @@ and its changelog cites Miri, the Rust interpreter that detects undefined behavi
 keys. `generational-arena` 0.2.9 forbids `unsafe` code but keeps its entries in a `Vec`, and
 `stable-vec` 0.4.3 keeps a `Vec` with no generations.
 
-Each claim above describes the version it was written for.
+Each claim above describes the version it cites.
 [`docs/compared-crates.toml`](docs/compared-crates.toml) records the date of each reading; a weekly
 check opens an issue when one of these crates releases a newer version.
 
