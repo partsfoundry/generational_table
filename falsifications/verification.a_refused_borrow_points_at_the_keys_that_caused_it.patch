@@ -1,23 +1,23 @@
-Falsifies `generational_table::verification::a_refused_borrow_points_at_the_names_that_caused_it`.
+Falsifies `generational_table::verification::a_refused_borrow_points_at_the_keys_that_caused_it`.
 
-The defect, one in each refusal. A dead name's position counts from one, as a message to a person
-would ("the second name"), so it points one past the name that caused it. A repeat reports where
+The defect, one in each refusal. A dead key's position counts from one, as a message to a person
+would ("the second key"), so it points one past the key that caused it. A repeat reports where
 the twins sit in the sorted array instead of where the caller put them: the pair is found at
 neighboring positions after the sort, and those positions read as the answer, but the sort
-moved the names, so they point at the caller's names only when the repeat was already adjacent
+moved the keys, so they point at the caller's keys only when the repeat was already adjacent
 and in order.
 
-Expected to fail: on a dead name, the harness's assertions that the position is below three, that
-it holds a dead name and that every name before it resolves; on a repeat, its assertion that the
-two positions hold the same name, when another name sits between the twins.
+Expected to fail: on a dead key, the harness's assertions that the position is below three, that
+it holds a dead key and that every key before it resolves; on a repeat, its assertion that the
+two positions hold the same key, when another key sits between the twins.
 diff --git a/src/lib.rs b/src/lib.rs
 index 96a9007..5c75305 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -626,15 +626,15 @@ impl<T, const N: usize> Table<T, N> {
-         for (position, name) in names.into_iter().enumerate() {
+         for (position, key) in keys.into_iter().enumerate() {
              let slot = self
-                 .slot_index(name)
+                 .slot_index(key)
 -                .ok_or(GetDisjointMutError::UnresolvedName { position })?;
 +                .ok_or(GetDisjointMutError::UnresolvedName { position: position + 1 })?;
              slots[position] = (slot, position);

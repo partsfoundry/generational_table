@@ -1,15 +1,15 @@
-Falsifies `generational_table::verification::insert_fills_what_insert_with_name_would_and_hands_a_refusal_back`.
+Falsifies `generational_table::verification::insert_fills_what_insert_with_key_would_and_hands_a_refusal_back`.
 
 The defect, one in each branch of insert. Where it fills: insert finds its slot with a plain search
-for the first empty one instead of the scan it shares with insert_with_name. An empty slot looks
+for the first empty one instead of the scan it shares with insert_with_key. An empty slot looks
 free, and the search reads as the simple spelling of first fit, but it does not pass over a
 retired slot, so insert fills a slot whose generation can never move again while
-insert_with_name still refuses it. Where it refuses: a full table makes room as an evicting cache
+insert_with_key still refuses it. Where it refuses: a full table makes room as an evicting cache
 would, storing the new value in its highest slot and handing back the entry it displaced, so the
 caller gets a value back of the right type, just not the one it gave. Every other harness inserts
-through insert_with_name, so none of them sees either.
+through insert_with_key, so none of them sees either.
 
-Expected to fail: the harness's assertion that insert_with_name on a clone mints the same name,
+Expected to fail: the harness's assertion that insert_with_key on a clone mints the same key,
 when slot 0 is empty and retired; and on a full table, its assertion that the refusal hands back
 the value given, when the highest entry differs from it.
 diff --git a/src/lib.rs b/src/lib.rs
@@ -19,7 +19,7 @@ index 96a9007..f0e1589 100644
 @@ -445,8 +445,14 @@ impl<T, const N: usize> Table<T, N> {
      /// assert_eq!(refused.into_inner(), "b", "a full table hands the value back");
      /// ```
-     pub fn insert(&mut self, value: T) -> Result<EntryName<T>, InsertError<T>> {
+     pub fn insert(&mut self, value: T) -> Result<Key<T>, InsertError<T>> {
 -        match self.free_slot() {
 +        match self.slots.iter().position(Option::is_none) {
              Some(slot) => Ok(self.occupy(slot, value)),

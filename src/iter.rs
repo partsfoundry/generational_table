@@ -10,7 +10,7 @@ use core::fmt;
 use core::iter::FusedIterator;
 use core::slice;
 
-use crate::{EntryName, Table};
+use crate::{Key, Table};
 
 /// The occupied slots of a shared walk, from either end, each with its slot index and generation.
 /// The two slice iterators always hold the same number of slots, and `front` is the slot index of
@@ -241,7 +241,7 @@ impl<T> fmt::Debug for ValuesMut<'_, T> {
     }
 }
 
-/// Each live entry with its name, by shared reference, in slot order: what [`Table::iter`]
+/// Each live entry with its key, by shared reference, in slot order: what [`Table::iter`]
 /// returns, and what a `for` loop over `&table` walks.
 pub struct Iter<'a, T> {
     live: LiveSlots<'a, T>,
@@ -258,7 +258,7 @@ impl<'a, T> Iter<'a, T> {
 }
 
 impl<'a, T> Iterator for Iter<'a, T> {
-    type Item = (EntryName<T>, &'a T);
+    type Item = (Key<T>, &'a T);
 
     /// One flat pass over the slots left, for the reason [`Values`] gives for its own `fold`.
     fn fold<B, G>(self, initial: B, g: G) -> B
@@ -273,7 +273,7 @@ impl<'a, T> Iterator for Iter<'a, T> {
             .filter_map(|(offset, entry)| {
                 entry.as_ref().map(|value| {
                     let slot = front + offset;
-                    (EntryName::new(slot, generations[offset]), value)
+                    (Key::new(slot, generations[offset]), value)
                 })
             })
             .fold(initial, g)
@@ -285,7 +285,7 @@ impl<'a, T> Iterator for Iter<'a, T> {
         }
         let (slot, generation, value) = self.live.next()?;
         self.remaining -= 1;
-        Some((EntryName::new(slot, generation), value))
+        Some((Key::new(slot, generation), value))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -300,7 +300,7 @@ impl<T> DoubleEndedIterator for Iter<'_, T> {
         }
         let (slot, generation, value) = self.live.next_back()?;
         self.remaining -= 1;
-        Some((EntryName::new(slot, generation), value))
+        Some((Key::new(slot, generation), value))
     }
 }
 
@@ -317,14 +317,14 @@ impl<T> Clone for Iter<'_, T> {
     }
 }
 
-/// Prints the entries the walk has left, as a map from name to entry.
+/// Prints the entries the walk has left, as a map from key to entry.
 impl<T: fmt::Debug> fmt::Debug for Iter<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_map().entries(self.clone()).finish()
     }
 }
 
-/// Each live entry with its name, by mutable reference, in slot order: what [`Table::iter_mut`]
+/// Each live entry with its key, by mutable reference, in slot order: what [`Table::iter_mut`]
 /// returns, and what a `for` loop over `&mut table` walks.
 pub struct IterMut<'a, T> {
     live: LiveSlotsMut<'a, T>,
@@ -342,7 +342,7 @@ impl<'a, T> IterMut<'a, T> {
 }
 
 impl<'a, T> Iterator for IterMut<'a, T> {
-    type Item = (EntryName<T>, &'a mut T);
+    type Item = (Key<T>, &'a mut T);
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.remaining == 0 {
@@ -350,7 +350,7 @@ impl<'a, T> Iterator for IterMut<'a, T> {
         }
         let (slot, generation, value) = self.live.next()?;
         self.remaining -= 1;
-        Some((EntryName::new(slot, generation), value))
+        Some((Key::new(slot, generation), value))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -365,7 +365,7 @@ impl<T> DoubleEndedIterator for IterMut<'_, T> {
         }
         let (slot, generation, value) = self.live.next_back()?;
         self.remaining -= 1;
-        Some((EntryName::new(slot, generation), value))
+        Some((Key::new(slot, generation), value))
     }
 }
 
@@ -382,7 +382,7 @@ impl<T> fmt::Debug for IterMut<'_, T> {
     }
 }
 
-/// Each live entry from a slot index onward, as `(slot index, name, &entry)`, in slot order:
+/// Each live entry from a slot index onward, as `(slot index, key, &entry)`, in slot order:
 /// what [`Table::iter_from_slot_index`] returns.
 ///
 /// It is not an [`ExactSizeIterator`]: the table counts its live entries, not those above a
@@ -404,12 +404,12 @@ impl<'a, T> IterFromSlotIndex<'a, T> {
 }
 
 impl<'a, T> Iterator for IterFromSlotIndex<'a, T> {
-    type Item = (usize, EntryName<T>, &'a T);
+    type Item = (usize, Key<T>, &'a T);
 
     fn next(&mut self) -> Option<Self::Item> {
         let (slot, generation, value) = self.live.next()?;
         self.live_count -= 1;
-        Some((slot, EntryName::new(slot, generation), value))
+        Some((slot, Key::new(slot, generation), value))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -421,7 +421,7 @@ impl<T> DoubleEndedIterator for IterFromSlotIndex<'_, T> {
     fn next_back(&mut self) -> Option<Self::Item> {
         let (slot, generation, value) = self.live.next_back()?;
         self.live_count -= 1;
-        Some((slot, EntryName::new(slot, generation), value))
+        Some((slot, Key::new(slot, generation), value))
     }
 }
 
@@ -436,14 +436,14 @@ impl<T> Clone for IterFromSlotIndex<'_, T> {
     }
 }
 
-/// Prints the entries the walk has left, as a list of `(slot index, name, entry)`.
+/// Prints the entries the walk has left, as a list of `(slot index, key, entry)`.
 impl<T: fmt::Debug> fmt::Debug for IterFromSlotIndex<'_, T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list().entries(self.clone()).finish()
     }
 }
 
-/// Each live entry with its name, by value, in slot order: what a `for` loop over a table walks
+/// Each live entry with its key, by value, in slot order: what a `for` loop over a table walks
 /// when it takes the table itself. Entries the walk has not reached are dropped with it.
 pub struct IntoIter<T, const N: usize> {
     slots: array::IntoIter<Option<T>, N>,
@@ -471,7 +471,7 @@ impl<T, const N: usize> IntoIter<T, N> {
 }
 
 impl<T, const N: usize> Iterator for IntoIter<T, N> {
-    type Item = (EntryName<T>, T);
+    type Item = (Key<T>, T);
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.remaining == 0 {
@@ -483,7 +483,7 @@ impl<T, const N: usize> Iterator for IntoIter<T, N> {
             self.front += 1;
             if let Some(value) = entry {
                 self.remaining -= 1;
-                return Some((EntryName::new(slot, self.generations[slot]), value));
+                return Some((Key::new(slot, self.generations[slot]), value));
             }
         }
     }
@@ -503,7 +503,7 @@ impl<T, const N: usize> DoubleEndedIterator for IntoIter<T, N> {
             if let Some(value) = entry {
                 let slot = self.front + self.slots.len();
                 self.remaining -= 1;
-                return Some((EntryName::new(slot, self.generations[slot]), value));
+                return Some((Key::new(slot, self.generations[slot]), value));
             }
         }
     }
@@ -522,9 +522,9 @@ impl<T, const N: usize> fmt::Debug for IntoIter<T, N> {
     }
 }
 
-/// `for (name, entry) in &table`, the same walk as [`Table::iter`].
+/// `for (key, entry) in &table`, the same walk as [`Table::iter`].
 impl<'a, T, const N: usize> IntoIterator for &'a Table<T, N> {
-    type Item = (EntryName<T>, &'a T);
+    type Item = (Key<T>, &'a T);
     type IntoIter = Iter<'a, T>;
 
     fn into_iter(self) -> Iter<'a, T> {
@@ -532,9 +532,9 @@ impl<'a, T, const N: usize> IntoIterator for &'a Table<T, N> {
     }
 }
 
-/// `for (name, entry) in &mut table`, the same walk as [`Table::iter_mut`].
+/// `for (key, entry) in &mut table`, the same walk as [`Table::iter_mut`].
 impl<'a, T, const N: usize> IntoIterator for &'a mut Table<T, N> {
-    type Item = (EntryName<T>, &'a mut T);
+    type Item = (Key<T>, &'a mut T);
     type IntoIter = IterMut<'a, T>;
 
     fn into_iter(self) -> IterMut<'a, T> {
@@ -542,10 +542,10 @@ impl<'a, T, const N: usize> IntoIterator for &'a mut Table<T, N> {
     }
 }
 
-/// `for (name, entry) in table`, which takes the table and hands each entry over by value with
-/// the name it had. The names die with the table.
+/// `for (key, entry) in table`, which takes the table and hands each entry over by value with
+/// the key it had. The keys die with the table.
 impl<T, const N: usize> IntoIterator for Table<T, N> {
-    type Item = (EntryName<T>, T);
+    type Item = (Key<T>, T);
     type IntoIter = IntoIter<T, N>;
 
     fn into_iter(self) -> IntoIter<T, N> {
@@ -555,15 +555,15 @@ impl<T, const N: usize> IntoIterator for Table<T, N> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{EntryName, Iter, Table};
+    use crate::{Iter, Key, Table};
     use std::rc::Rc;
 
     /// A table of four with a hole at slot 1: entries 10, 30 and 40 at slots 0, 2 and 3.
-    fn table_with_a_hole() -> (Table<u32, 6>, [EntryName<u32>; 4]) {
+    fn table_with_a_hole() -> (Table<u32, 6>, [Key<u32>; 4]) {
         let mut t: Table<u32, 6> = Table::new();
-        let names = [10, 20, 30, 40].map(|v| t.insert(v).unwrap());
-        t.remove(names[1]);
-        (t, names)
+        let keys = [10, 20, 30, 40].map(|v| t.insert(v).unwrap());
+        t.remove(keys[1]);
+        (t, keys)
     }
 
     /// Every walk counts down exactly, from the front and from the back alike.
@@ -645,26 +645,23 @@ mod tests {
         );
     }
 
-    /// From the back, each walk yields the same entries under the same names, in reverse.
+    /// From the back, each walk yields the same entries under the same keys, in reverse.
     #[test]
-    fn each_walk_runs_backward_under_the_same_names() {
-        let (mut t, names) = table_with_a_hole();
+    fn each_walk_runs_backward_under_the_same_keys() {
+        let (mut t, keys) = table_with_a_hole();
         let forward: Vec<_> = t.iter().map(|(n, v)| (n, *v)).collect();
         let mut backward: Vec<_> = t.iter().rev().map(|(n, v)| (n, *v)).collect();
         backward.reverse();
         assert_eq!(forward, backward);
-        assert_eq!(
-            forward,
-            vec![(names[0], 10), (names[2], 30), (names[3], 40)]
-        );
+        assert_eq!(forward, vec![(keys[0], 10), (keys[2], 30), (keys[3], 40)]);
 
         assert_eq!(t.values().rev().copied().collect::<Vec<_>>(), [40, 30, 10]);
         let mut mutable_backward = Vec::new();
-        for (name, value) in t.iter_mut().rev() {
+        for (key, value) in t.iter_mut().rev() {
             *value += 1;
-            mutable_backward.push(name);
+            mutable_backward.push(key);
         }
-        assert_eq!(mutable_backward, [names[3], names[2], names[0]]);
+        assert_eq!(mutable_backward, [keys[3], keys[2], keys[0]]);
         for value in t.values_mut().rev() {
             *value += 1;
         }
@@ -672,9 +669,9 @@ mod tests {
         assert_eq!(
             t.iter_from_slot_index(1)
                 .rev()
-                .map(|(slot, name, _)| (slot, name))
+                .map(|(slot, key, _)| (slot, key))
                 .collect::<Vec<_>>(),
-            [(3, names[3]), (2, names[2])]
+            [(3, keys[3]), (2, keys[2])]
         );
     }
 
@@ -724,10 +721,10 @@ mod tests {
         struct Sweep<'a> {
             entries: Iter<'a, u32>,
         }
-        let (t, names) = table_with_a_hole();
+        let (t, keys) = table_with_a_hole();
         let mut sweep = Sweep { entries: t.iter() };
         let copy = sweep.entries.clone();
-        assert_eq!(sweep.entries.next(), Some((names[0], &10)));
+        assert_eq!(sweep.entries.next(), Some((keys[0], &10)));
         assert_eq!(copy.count(), 3, "a clone walks on its own");
         assert_eq!(t.values().clone().count(), 3);
     }
@@ -742,13 +739,10 @@ mod tests {
         let mut iter = t.iter();
         iter.next();
         iter.next();
-        assert_eq!(
-            format!("{iter:?}"),
-            "{EntryName { generation: 0, slot: 3 }: 40}"
-        );
+        assert_eq!(format!("{iter:?}"), "{Key { generation: 0, slot: 3 }: 40}");
         assert_eq!(
             format!("{:?}", t.iter_from_slot_index(3)),
-            "[(3, EntryName { generation: 0, slot: 3 }, 40)]"
+            "[(3, Key { generation: 0, slot: 3 }, 40)]"
         );
         assert_eq!(
             format!("{:?}", t.values_mut()),
@@ -758,15 +752,15 @@ mod tests {
     }
 
     /// A `for` loop takes a table by shared reference, by mutable reference and by value, and
-    /// each yields the names `iter` yields.
+    /// each yields the keys `iter` yields.
     #[test]
     fn a_for_loop_walks_a_table_three_ways() {
-        let (mut t, names) = table_with_a_hole();
-        let expected = [(names[0], 10), (names[2], 30), (names[3], 40)];
+        let (mut t, keys) = table_with_a_hole();
+        let expected = [(keys[0], 10), (keys[2], 30), (keys[3], 40)];
 
         let mut shared = Vec::new();
-        for (name, value) in &t {
-            shared.push((name, *value));
+        for (key, value) in &t {
+            shared.push((key, *value));
         }
         assert_eq!(shared, expected);
 
@@ -780,13 +774,13 @@ mod tests {
     /// The walk by value runs from either end, knows its length, and stays finished.
     #[test]
     fn the_walk_by_value_runs_from_either_end() {
-        let (t, names) = table_with_a_hole();
+        let (t, keys) = table_with_a_hole();
         let mut owned = t.into_iter();
         assert_eq!(owned.len(), 3);
-        assert_eq!(owned.next_back(), Some((names[3], 40)));
-        assert_eq!(owned.next(), Some((names[0], 10)));
+        assert_eq!(owned.next_back(), Some((keys[3], 40)));
+        assert_eq!(owned.next(), Some((keys[0], 10)));
         assert_eq!(format!("{owned:?}"), "IntoIter { remaining: 1 }");
-        assert_eq!(owned.next_back(), Some((names[2], 30)));
+        assert_eq!(owned.next_back(), Some((keys[2], 30)));
         assert_eq!(owned.size_hint(), (0, Some(0)));
         assert!(owned.next().is_none() && owned.next_back().is_none());
 

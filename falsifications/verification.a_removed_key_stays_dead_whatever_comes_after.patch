@@ -1,14 +1,14 @@
-Falsifies `generational_table::verification::a_removed_name_stays_dead_whatever_comes_after`.
+Falsifies `generational_table::verification::a_removed_key_stays_dead_whatever_comes_after`.
 
 The defect: insert stops passing over a retired slot, and the bump wraps instead of saturating.
 Each change reads as harmless alone: a free slot looks fillable whatever its generation, and a
 wrapping add looks like the overflow-safe spelling of `+ 1`. Together they are a table whose
 generation comes round after 2^32 occupants of one slot, so the slot's next occupant after that
-is named like an ancient, removed one.
+gets the same key as an ancient, removed one.
 
 Expected to fail: the harness's assertion that every live slot stays below `RETIRED`, when the
 first operation fills a slot that sits at `RETIRED`; and on the second operation, removing that
-occupant, its assertion that the dead name's slot generation stays above the name's, when the
+occupant, its assertion that the dead key's slot generation stays above the key's, when the
 bump wraps it to 0.
 diff --git a/src/lib.rs b/src/lib.rs
 index 8c17c56..12723e2 100644
@@ -24,8 +24,8 @@ index 8c17c56..12723e2 100644
              // Every slot from the cursor on is live or retired, as every slot below it already is.
              self.scan_from = N;
 @@ -596,7 +596,7 @@ impl<T, const N: usize> Table<T, N> {
-     pub fn remove(&mut self, name: EntryName<T>) -> Option<T> {
-         let slot = self.slot_index(name)?;
+     pub fn remove(&mut self, key: Key<T>) -> Option<T> {
+         let slot = self.slot_index(key)?;
          let value = self.slots[slot].take()?;
 -        self.generations[slot] = self.generations[slot].saturating_add(1);
 +        self.generations[slot] = self.generations[slot].wrapping_add(1);

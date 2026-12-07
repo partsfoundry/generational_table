@@ -27,14 +27,14 @@ command.
   after about two and a half minutes, with the compiler warnings, the unsupported constructs and
   the `UNREACHABLE` checks the README says to expect.
 - The README's three falsification commands do what it says. `git apply` of the
-  `a_removed_name_never_resolves_again` patch, then `cargo kani --harness
-  verification::a_removed_name_never_resolves_again --exact`, ends with `0 successfully verified
-  harnesses, 1 failures, 1 total.` and names the failed assertion, `new_name != name`.
+  `a_removed_key_never_resolves_again` patch, then `cargo kani --harness
+  verification::a_removed_key_never_resolves_again --exact`, ends with `0 successfully verified
+  harnesses, 1 failures, 1 total.` and identifies the failed assertion, `new_key != key`.
   `git checkout -- src` leaves the tree clean.
 - At Rust 1.85, the stated minimum, `cargo test` passes as well.
 
 The run found one gap in the README. It said `cargo test` runs one test that must fail to compile,
-and there are two: a name from a table of another entry type, and a table of `N` 0. The README now
+and there are two: a key from a table of another entry type, and a table of `N` 0. The README now
 says two.
 
 Result: pass.
