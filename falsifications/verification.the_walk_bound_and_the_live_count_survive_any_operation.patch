@@ -19,4 +19,4 @@ index 8c17c56..4a3ea39 100644
 +        if slot > self.top {
              self.top = slot + 1;
          }
-         name
+         key

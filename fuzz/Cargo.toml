@@ -24,8 +24,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "generational_table_names"
-path = "fuzz_targets/generational_table_names.rs"
+name = "generational_table_keys"
+path = "fuzz_targets/generational_table_keys.rs"
 test = false
 doc = false
 bench = false

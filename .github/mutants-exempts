@@ -3,6 +3,6 @@
 # A line without a reason is refused, and a line naming a survivor that no longer exists is
 # refused too, so this list can only shrink by a diff that says why.
 
-# No survivor is listed here. The one equivalent mutant (`|` to `^` in `Table::name`) and the
+# No survivor is listed here. The one equivalent mutant (`|` to `^` in `Table::key`) and the
 # mutants of the cfg(kani) proofs in src/verification.rs are excluded in .cargo/mutants.toml, which
 # says why.

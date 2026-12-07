@@ -1,20 +1,20 @@
-//! A fixed-capacity generational table: names that die with what they named. A name is an
-//! [`EntryName<T>`], which is one `u64` word and carries the table's entry type, so a name minted
+//! A fixed-capacity generational table: keys that die with the entries they were minted for. A key is an
+//! [`Key<T>`], which is one `u64` word and carries the table's entry type, so a key minted
 //! by a table of one entry type cannot be handed to a table of another. A
-//! removal bumps the slot's generation, so a stale name is `None` forever, slot reused or not
-//! (proved below). Slots are reused, so the table stays a fixed array, while a stale name is
+//! removal bumps the slot's generation, so a stale key is `None` forever, slot reused or not
+//! (proved below). Slots are reused, so the table stays a fixed array, while a stale key is
 //! neither a dangling reference nor somebody else's entry. Game engines call it a slotmap.
 //!
 //! ```
-//! use generational_table::{EntryName, Table};
+//! use generational_table::{Key, Table};
 //!
 //! let mut sessions: Table<&str, 4> = Table::new();
 //! let alice = sessions.insert("alice").unwrap();
 //! sessions.remove(alice);
 //! let bob = sessions.insert("bob").unwrap(); // takes the slot Alice left
-//! assert_eq!(sessions.get(alice), None, "a stale name reaches nothing");
-//! // A name crosses a boundary as a plain word and comes back.
-//! assert_eq!(sessions.get(EntryName::from_bits(bob.to_bits())), Some(&"bob"));
+//! assert_eq!(sessions.get(alice), None, "a stale key reaches nothing");
+//! // A key crosses a boundary as a plain word and comes back.
+//! assert_eq!(sessions.get(Key::from_bits(bob.to_bits())), Some(&"bob"));
 //! ```
 //!
 //! # Limits
@@ -35,9 +35,9 @@
 //!
 //! `Table<T, N>` implements `Clone` when `T: Clone`, `Debug` when `T: Debug`, and `IntoIterator`
 //! by shared reference, by mutable reference and by value, each yielding a live entry with its
-//! name. It has no `Default` beyond [`Table::new`]'s empty table, no `PartialEq` and no `Hash`.
-//! `EntryName<T>` implements `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and
-//! `Debug` for every `T`, and no `Default`: every `u64` is a name, so none is the default.
+//! key. It has no `Default` beyond [`Table::new`]'s empty table, no `PartialEq` and no `Hash`.
+//! `Key<T>` implements `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and
+//! `Debug` for every `T`, and no `Default`: every `u64` is a key, so none is the default.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -55,14 +55,14 @@ pub use iter::{IntoIter, Iter, IterFromSlotIndex, IterMut, Values, ValuesMut};
 #[doc = include_str!("../README.md")]
 struct ReadmeExample;
 
-/// The name of an entry in a [`Table`] whose entries are of type `T`, held in one `u64` word.
+/// The key of an entry in a [`Table`] whose entries are of type `T`, held in one `u64` word.
 ///
-/// The type parameter is the whole point. Two tables of different entry types mint names of
-/// different types, so the compiler refuses a name from one where the other's is expected. Two
-/// tables of the *same* entry type share a name type; a caller that keeps two such tables apart
+/// The type parameter is the whole point. Two tables of different entry types mint keys of
+/// different types, so the compiler refuses a key from one where the other's is expected. Two
+/// tables of the *same* entry type share a key type; a caller that keeps two such tables apart
 /// gives each its own entry type (a one-field wrapper is enough).
 ///
-/// `T` is only a tag. The name holds no `T` and needs nothing of it: `Copy`, `Clone`, `PartialEq`,
+/// `T` is only a tag. The key holds no `T` and needs nothing of it: `Copy`, `Clone`, `PartialEq`,
 /// `Eq`, `PartialOrd`, `Ord`, `Hash` and `Debug` hold for every `T`, implemented by hand because a
 /// derive would demand them of `T`, and `Send` and `Sync` hold for every `T` because the marker is
 /// `PhantomData<fn() -> T>`.
@@ -70,20 +70,20 @@ struct ReadmeExample;
 /// [`from_bits`](Self::from_bits) and [`to_bits`](Self::to_bits) cross a boundary that carries a
 /// plain word, such as a syscall register. The word carries three promises, and only these:
 ///
-/// 1. `EntryName::from_bits(name.to_bits())` is the same name, within semver-compatible versions
-///    of this crate: a word written by one release reads back as the same name in a compatible
+/// 1. `Key::from_bits(key.to_bits())` is the same key, within semver-compatible versions
+///    of this crate: a word written by one release reads back as the same key in a compatible
 ///    one.
 /// 2. `from_bits` accepts every `u64`, and a word no table minted resolves to nothing, which
-///    `a_name_the_table_never_minted_resolves_to_nothing` proves. So a name is a claim the table
+///    `a_key_the_table_never_minted_resolves_to_nothing` proves. So a key is a claim the table
 ///    checks at every use, never a reference it trusts.
 /// 3. [`NEVER_MINTED`](Self::NEVER_MINTED) is the word `u64::MAX`, and no table ever mints it, so
 ///    a caller may store it as "no entry".
 ///
-/// How a name is packed into its word, and which word any particular insert is named by, is
+/// How a key is packed into its word, and which word any particular insert receives, is
 /// unspecified and may change between incompatible releases. A caller treats the word as opaque.
 ///
 /// The slot is checked whole on every target. On a target whose `usize` is narrower than 32 bits, a
-/// name whose slot that `usize` cannot hold resolves to nothing; its high bits are never dropped
+/// key whose slot that `usize` cannot hold resolves to nothing; its high bits are never dropped
 /// to reach a lower slot.
 ///
 /// ```compile_fail,E0308
@@ -91,19 +91,19 @@ struct ReadmeExample;
 ///
 /// let mut threads: Table<&str, 4> = Table::new();
 /// let mut counts: Table<u32, 4> = Table::new();
-/// let thread = threads.insert_with_name(|_| "boot").unwrap();
-/// // A thread's name is not a count's name: this does not compile.
+/// let thread = threads.insert_with_key(|_| "boot").unwrap();
+/// // A thread's key is not a count's key: this does not compile.
 /// counts.get(thread);
 /// ```
 #[doc(alias = "generational index")]
 #[doc(alias = "slotmap key")]
-pub struct EntryName<T> {
+pub struct Key<T> {
     bits: u64,
     entry: PhantomData<fn() -> T>,
 }
 
-impl<T> EntryName<T> {
-    /// The name no table mints, for a caller that stores "no entry" in a name-sized field. Its
+impl<T> Key<T> {
+    /// The key no table mints, for a caller that stores "no entry" in a key-sized field. Its
     /// word is `u64::MAX`, and no table ever mints it.
     // Why it is never minted, in today's packing (not promised): its generation half is
     // `u32::MAX`, and a slot at that generation is retired and never filled again, so no live
@@ -111,37 +111,37 @@ impl<T> EntryName<T> {
     // `Table::new` refuses `N` above `u32::MAX`. Either fact alone keeps it unminted.
     pub const NEVER_MINTED: Self = Self::from_bits(u64::MAX);
 
-    /// The name's word, for a boundary that carries a plain `u64`: a syscall register, an atomic.
-    /// [`from_bits`](Self::from_bits) of the result is this name again, within semver-compatible
-    /// versions of this crate. How the name is packed into the word is unspecified.
+    /// The key's word, for a boundary that carries a plain `u64`: a syscall register, an atomic.
+    /// [`from_bits`](Self::from_bits) of the result is this key again, within semver-compatible
+    /// versions of this crate. How the key is packed into the word is unspecified.
     ///
     /// ```
-    /// use generational_table::{EntryName, Table};
+    /// use generational_table::{Key, Table};
     ///
     /// let mut t: Table<char, 4> = Table::new();
     /// t.insert('a').unwrap();
     /// let b = t.insert('b').unwrap();
-    /// assert_eq!(EntryName::from_bits(b.to_bits()), b);
-    /// assert_eq!(EntryName::<char>::NEVER_MINTED.to_bits(), u64::MAX);
+    /// assert_eq!(Key::from_bits(b.to_bits()), b);
+    /// assert_eq!(Key::<char>::NEVER_MINTED.to_bits(), u64::MAX);
     /// ```
     #[inline(always)]
     pub const fn to_bits(self) -> u64 {
         self.bits
     }
 
-    /// The name a word spells. Total: every `u64` is a name, and one the table never minted
+    /// The key a word spells. Total: every `u64` is a key, and one the table never minted
     /// resolves to nothing.
     ///
     /// ```
-    /// use generational_table::{EntryName, Table};
+    /// use generational_table::{Key, Table};
     ///
     /// let mut t: Table<char, 4> = Table::new();
     /// let a = t.insert('a').unwrap();
-    /// // A word that came back across a boundary names the entry again.
+    /// // A word that came back across a boundary leads to the entry again.
     /// let word = a.to_bits();
-    /// assert_eq!(t.get(EntryName::from_bits(word)), Some(&'a'));
-    /// // A word the table never minted names nothing.
-    /// assert_eq!(t.get(EntryName::from_bits(0x1234_5678_9abc)), None);
+    /// assert_eq!(t.get(Key::from_bits(word)), Some(&'a'));
+    /// // A word the table never minted leads to nothing.
+    /// assert_eq!(t.get(Key::from_bits(0x1234_5678_9abc)), None);
     /// ```
     #[inline(always)]
     pub const fn from_bits(bits: u64) -> Self {
@@ -151,56 +151,56 @@ impl<T> EntryName<T> {
         }
     }
 
-    /// The name of `slot` at `generation`: the generation in the high 32 bits, the slot in the low.
+    /// The key of `slot` at `generation`: the generation in the high 32 bits, the slot in the low.
     const fn new(slot: usize, generation: u32) -> Self {
         Self::from_bits(((generation as u64) << 32) | slot as u64)
     }
 }
 
-impl<T> Clone for EntryName<T> {
+impl<T> Clone for Key<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T> Copy for EntryName<T> {}
+impl<T> Copy for Key<T> {}
 
-impl<T> PartialEq for EntryName<T> {
+impl<T> PartialEq for Key<T> {
     #[inline(always)]
     fn eq(&self, other: &Self) -> bool {
         self.bits == other.bits
     }
 }
 
-impl<T> Eq for EntryName<T> {}
+impl<T> Eq for Key<T> {}
 
-/// A total order that agrees with `==`. The order exists so a name can key a `BTreeMap` or sort.
-/// Which of two names sorts first is unspecified and may change between incompatible releases,
-/// and it carries no meaning about insertion time: a name below another may belong to the newer
+/// A total order that agrees with `==`. The order exists so a key can key a `BTreeMap` or sort.
+/// Which of two keys sorts first is unspecified and may change between incompatible releases,
+/// and it carries no meaning about insertion time: a key below another may belong to the newer
 /// entry.
-impl<T> PartialOrd for EntryName<T> {
+impl<T> PartialOrd for Key<T> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 /// The total order the `PartialOrd` implementation states.
-impl<T> Ord for EntryName<T> {
+impl<T> Ord for Key<T> {
     fn cmp(&self, other: &Self) -> Ordering {
         self.bits.cmp(&other.bits)
     }
 }
 
-impl<T> Hash for EntryName<T> {
+impl<T> Hash for Key<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.bits.hash(state);
     }
 }
 
-/// Prints the generation and the slot, the two things a reader of a name wants.
-impl<T> fmt::Debug for EntryName<T> {
+/// Prints the generation and the slot, the two things a reader of a key wants.
+impl<T> fmt::Debug for Key<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("EntryName")
+        f.debug_struct("Key")
             .field("generation", &(self.bits >> 32))
             .field("slot", &(self.bits & 0xffff_ffff))
             .finish()
@@ -211,7 +211,7 @@ impl<T> fmt::Debug for EntryName<T> {
 /// what the insert was given and hands it back through [`into_inner`](Self::into_inner), so a
 /// refused value is never dropped behind the caller's back.
 ///
-/// [`Table::insert`] refuses with `InsertError<T>`, holding the value. [`Table::insert_with_name`]
+/// [`Table::insert`] refuses with `InsertError<T>`, holding the value. [`Table::insert_with_key`]
 /// refuses with `InsertError<F>`, holding the closure it never called, so whatever the closure
 /// captured survives the refusal too.
 ///
@@ -250,7 +250,7 @@ impl<T> InsertError<T> {
     }
 
     /// What the refused insert was given: the value [`Table::insert`] did not store, or the
-    /// closure [`Table::insert_with_name`] did not call.
+    /// closure [`Table::insert_with_key`] did not call.
     ///
     /// ```
     /// use generational_table::Table;
@@ -296,23 +296,23 @@ impl<T> core::error::Error for InsertError<T> {}
 /// t.remove(b);
 /// let refused = t.get_disjoint_mut([a, b]).unwrap_err();
 /// assert!(matches!(refused, GetDisjointMutError::UnresolvedName { position: 1, .. }));
-/// assert_eq!(refused.to_string(), "a name resolves to no entry");
+/// assert_eq!(refused.to_string(), "a key resolves to no entry");
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GetDisjointMutError {
-    /// A name resolves to no entry: its entry was removed, it names a previous occupant of the
+    /// A key resolves to no entry: its entry was removed, it belongs to a previous occupant of the
     /// slot, or the table never minted it. The table cannot tell these apart, as
     /// [`get`](Table::get) cannot.
     #[non_exhaustive]
     UnresolvedName {
-        /// The unresolved name's index in the `names` array the caller passed.
+        /// The unresolved key's index in the `keys` array the caller passed.
         position: usize,
     },
-    /// Two of the names are the same name, which would borrow one entry mutably twice.
+    /// Two of the keys are the same key, which would borrow one entry mutably twice.
     #[non_exhaustive]
     RepeatedName {
-        /// The index of the earlier of the two names in the `names` array the caller passed.
+        /// The index of the earlier of the two keys in the `keys` array the caller passed.
         first: usize,
         /// The index of the later of the two, always greater than `first`.
         second: usize,
@@ -322,34 +322,34 @@ pub enum GetDisjointMutError {
 impl fmt::Display for GetDisjointMutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::UnresolvedName { .. } => "a name resolves to no entry",
-            Self::RepeatedName { .. } => "a name repeats",
+            Self::UnresolvedName { .. } => "a key resolves to no entry",
+            Self::RepeatedName { .. } => "a key repeats",
         })
     }
 }
 
 impl core::error::Error for GetDisjointMutError {}
 
-/// A fixed-capacity table whose entries are named by [`EntryName<T>`].
+/// A fixed-capacity table whose entries are keyed by [`Key<T>`].
 ///
 /// # Examples
 ///
-/// A name is a slot index plus a generation, so a name never refers to a later occupant of the
+/// A key is a slot index plus a generation, so a key never refers to a later occupant of the
 /// same slot. That is the property worth showing:
 ///
 /// ```
 /// use generational_table::Table;
 ///
 /// let mut t: Table<&str, 4> = Table::new();
-/// let a = t.insert_with_name(|_name| "first").unwrap();
+/// let a = t.insert_with_key(|_key| "first").unwrap();
 /// assert_eq!(t.get(a), Some(&"first"));
 /// assert_eq!(t.len(), 1);
 ///
 /// // Remove it, then fill the same slot again.
 /// assert_eq!(t.remove(a), Some("first"));
-/// let b = t.insert_with_name(|_name| "second").unwrap();
+/// let b = t.insert_with_key(|_key| "second").unwrap();
 ///
-/// // The old name does NOT resolve to the new occupant.
+/// // The old key does NOT resolve to the new occupant.
 /// assert_ne!(a, b);
 /// assert_eq!(t.get(a), None);
 /// assert_eq!(t.get(b), Some(&"second"));
@@ -358,16 +358,16 @@ impl core::error::Error for GetDisjointMutError {}
 /// # Traits
 ///
 /// `Clone` needs `T: Clone`. A clone holds the same entries in the same slots at the same
-/// generations, so every name that resolves in the original resolves to a clone of the same entry
-/// in the copy, and every dead name stays dead. The two tables then evolve apart. `Debug` needs
+/// generations, so every key that resolves in the original resolves to a clone of the same entry
+/// in the copy, and every dead key stays dead. The two tables then evolve apart. `Debug` needs
 /// `T: Debug`; see its implementation for the format.
 #[derive(Clone)]
 pub struct Table<T, const N: usize> {
     slots: [Option<T>; N],
-    /// The current generation of each slot: the one a live occupant's name carries, and the one
-    /// the *next* occupant's name will carry after a bump. Survives the occupant on purpose. It
+    /// The current generation of each slot: the one a live occupant's key carries, and the one
+    /// the *next* occupant's key will carry after a bump. Survives the occupant on purpose. It
     /// only rises, and [`RETIRED`](Self::RETIRED) marks a slot that is never filled again, so no
-    /// live name ever carries it.
+    /// live key ever carries it.
     generations: [u32; N],
     /// Live-entry count, maintained so `len` is O(1).
     live: usize,
@@ -416,29 +416,29 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// The generation a slot saturates at. A slot there is retired: insert passes over it, so no
-    /// name is ever minted with this generation and a removed name can never come back.
+    /// key is ever minted with this generation and a removed key can never come back.
     const RETIRED: u32 = u32::MAX;
 
-    const fn name(slot: usize, generation: u32) -> EntryName<T> {
-        EntryName::new(slot, generation)
+    const fn key(slot: usize, generation: u32) -> Key<T> {
+        Key::new(slot, generation)
     }
 
-    /// The slot and the generation a name spells, each as the 32 bits it holds. The slot stays a
+    /// The slot and the generation a key spells, each as the 32 bits it holds. The slot stays a
     /// `u32` here because a `usize` narrower than 32 bits cannot hold every slot a word spells.
     #[inline(always)]
-    const fn unpack(name: EntryName<T>) -> (u32, u32) {
-        let bits = name.to_bits();
+    const fn unpack(key: Key<T>) -> (u32, u32) {
+        let bits = key.to_bits();
         (bits as u32, (bits >> 32) as u32)
     }
 
-    /// Insert `value` and return its name.
-    /// [`insert_with_name`](Self::insert_with_name) builds the value only once a slot is found,
-    /// and hands the entry its own name.
+    /// Insert `value` and return its key.
+    /// [`insert_with_key`](Self::insert_with_key) builds the value only once a slot is found,
+    /// and hands the entry its own key.
     ///
     /// # Errors
     ///
     /// [`InsertError`] if every slot is live or retired. The caller observes no change: every
-    /// entry and name stays as it was, and the error hands `value` back through
+    /// entry and key stays as it was, and the error hands `value` back through
     /// [`into_inner`](InsertError::into_inner).
     ///
     /// ```
@@ -450,20 +450,20 @@ impl<T, const N: usize> Table<T, N> {
     /// let refused = t.insert("b").unwrap_err();
     /// assert_eq!(refused.into_inner(), "b", "a full table hands the value back");
     /// ```
-    pub fn insert(&mut self, value: T) -> Result<EntryName<T>, InsertError<T>> {
+    pub fn insert(&mut self, value: T) -> Result<Key<T>, InsertError<T>> {
         match self.free_slot() {
             Some(slot) => Ok(self.occupy(slot, value)),
             None => Err(InsertError::new(value)),
         }
     }
 
-    /// Insert, minting the entry's name first so the entry can carry it: `f` receives the name
+    /// Insert, minting the entry's key first so the entry can carry it: `f` receives the key
     /// and returns the value to store.
     ///
     /// # Errors
     ///
     /// [`InsertError`] if every slot is live or retired. `f` is never called, the caller observes
-    /// no change to any entry or name, and the error hands `f` back through
+    /// no change to any entry or key, and the error hands `f` back through
     /// [`into_inner`](InsertError::into_inner), with whatever it captured.
     ///
     /// # Examples
@@ -474,19 +474,19 @@ impl<T, const N: usize> Table<T, N> {
     /// use generational_table::Table;
     ///
     /// let mut t: Table<u32, 2> = Table::new();
-    /// assert!(t.insert_with_name(|_| 1).is_ok());
-    /// assert!(t.insert_with_name(|_| 2).is_ok());
-    /// assert!(t.insert_with_name(|_| 3).is_err(), "a full table refuses");
+    /// assert!(t.insert_with_key(|_| 1).is_ok());
+    /// assert!(t.insert_with_key(|_| 2).is_ok());
+    /// assert!(t.insert_with_key(|_| 3).is_err(), "a full table refuses");
     /// ```
-    pub fn insert_with_name<F>(&mut self, f: F) -> Result<EntryName<T>, InsertError<F>>
+    pub fn insert_with_key<F>(&mut self, f: F) -> Result<Key<T>, InsertError<F>>
     where
-        F: FnOnce(EntryName<T>) -> T,
+        F: FnOnce(Key<T>) -> T,
     {
         let Some(slot) = self.free_slot() else {
             return Err(InsertError::new(f));
         };
         // The closure runs before the table changes, so a closure that panics leaves it whole.
-        let value = f(Self::name(slot, self.generations[slot]));
+        let value = f(Self::key(slot, self.generations[slot]));
         Ok(self.occupy(slot, value))
     }
 
@@ -507,9 +507,9 @@ impl<T, const N: usize> Table<T, N> {
         found
     }
 
-    /// Store `value` in `slot`, which [`free_slot`](Self::free_slot) just found, and return its name.
-    fn occupy(&mut self, slot: usize, value: T) -> EntryName<T> {
-        let name = Self::name(slot, self.generations[slot]);
+    /// Store `value` in `slot`, which [`free_slot`](Self::free_slot) just found, and return its key.
+    fn occupy(&mut self, slot: usize, value: T) -> Key<T> {
+        let key = Self::key(slot, self.generations[slot]);
         self.slots[slot] = Some(value);
         self.live += 1;
         self.scan_from = slot + 1;
@@ -517,15 +517,15 @@ impl<T, const N: usize> Table<T, N> {
         if slot >= self.top {
             self.top = slot + 1;
         }
-        name
+        key
     }
 
-    /// The validated slot index behind a name, or `None` exactly when the name is dead or
+    /// The validated slot index behind a key, or `None` exactly when the key is dead or
     /// garbage. This is the first half of every lookup: `get`, `get_mut` and `remove` are built
-    /// on it, so every harness that proves a stale name never resolves proves it for this too.
+    /// on it, so every harness that proves a stale key never resolves proves it for this too.
     #[inline(always)]
-    fn slot_index(&self, name: EntryName<T>) -> Option<usize> {
-        let (slot, generation) = Self::unpack(name);
+    fn slot_index(&self, key: Key<T>) -> Option<usize> {
+        let (slot, generation) = Self::unpack(key);
         // A slot the target's `usize` cannot hold is no slot of any table there, so it resolves to
         // nothing rather than truncating onto a low slot that some live entry may hold. A `usize` of
         // 32 bits or more holds every `u32`, so there the widening is lossless and needs no check.
@@ -540,7 +540,7 @@ impl<T, const N: usize> Table<T, N> {
         Some(slot)
     }
 
-    /// Resolve a name. `None` for a name whose entry was removed (however long ago), a name from
+    /// Resolve a key. `None` for a key whose entry was removed (however long ago), a key from
     /// a previous occupant of the slot, or garbage. Never the wrong entry.
     ///
     /// ```
@@ -553,26 +553,26 @@ impl<T, const N: usize> Table<T, N> {
     /// assert_eq!(t.get(a), None);
     /// ```
     #[inline(always)]
-    pub fn get(&self, name: EntryName<T>) -> Option<&T> {
-        let slot = self.slot_index(name)?;
+    pub fn get(&self, key: Key<T>) -> Option<&T> {
+        let slot = self.slot_index(key)?;
         self.slots[slot].as_ref()
     }
 
-    /// Whether `name` resolves to a live entry: [`get`](Self::get) without the reference. `false`
-    /// for a removed name, a name from a previous occupant of the slot, or garbage.
+    /// Whether `key` resolves to a live entry: [`get`](Self::get) without the reference. `false`
+    /// for a removed key, a key from a previous occupant of the slot, or garbage.
     ///
     /// ```
-    /// use generational_table::{EntryName, Table};
+    /// use generational_table::{Key, Table};
     ///
     /// let mut t: Table<u8, 4> = Table::new();
     /// let a = t.insert(1).unwrap();
     /// assert!(t.contains_key(a));
-    /// assert!(!t.contains_key(EntryName::NEVER_MINTED));
+    /// assert!(!t.contains_key(Key::NEVER_MINTED));
     /// t.remove(a);
     /// assert!(!t.contains_key(a));
     /// ```
-    pub fn contains_key(&self, name: EntryName<T>) -> bool {
-        self.slot_index(name).is_some()
+    pub fn contains_key(&self, key: Key<T>) -> bool {
+        self.slot_index(key).is_some()
     }
 
     /// [`get`](Self::get), mutably.
@@ -586,22 +586,22 @@ impl<T, const N: usize> Table<T, N> {
     /// assert_eq!(counters.get(hits), Some(&1));
     /// ```
     #[inline(always)]
-    pub fn get_mut(&mut self, name: EntryName<T>) -> Option<&mut T> {
-        let slot = self.slot_index(name)?;
+    pub fn get_mut(&mut self, key: Key<T>) -> Option<&mut T> {
+        let slot = self.slot_index(key)?;
         self.slots[slot].as_mut()
     }
 
-    /// [`get_mut`](Self::get_mut) for several names at once: a mutable reference to each entry, in
-    /// the order of `names`. The cost grows with `M`, not with `N`: the names are sorted by slot,
+    /// [`get_mut`](Self::get_mut) for several keys at once: a mutable reference to each entry, in
+    /// the order of `keys`. The cost grows with `M`, not with `N`: the keys are sorted by slot,
     /// with no allocation, and the table is split once between each pair.
     ///
     /// # Errors
     ///
-    /// - [`GetDisjointMutError::UnresolvedName`] if any name resolves to no entry, with the index
-    ///   in `names` of the first such name. It is checked first, so a dead name given twice is
+    /// - [`GetDisjointMutError::UnresolvedName`] if any key resolves to no entry, with the index
+    ///   in `keys` of the first such key. It is checked first, so a dead key given twice is
     ///   refused as dead.
-    /// - [`GetDisjointMutError::RepeatedName`] if every name resolves and two are the same name,
-    ///   with the indices in `names` of the two. When more than one name repeats, which pair is
+    /// - [`GetDisjointMutError::RepeatedName`] if every key resolves and two are the same key,
+    ///   with the indices in `keys` of the two. When more than one key repeats, which pair is
     ///   reported is not specified.
     ///
     /// ```
@@ -617,21 +617,21 @@ impl<T, const N: usize> Table<T, N> {
     /// *to += 30;
     /// assert_eq!((accounts.get(alice), accounts.get(bob)), (Some(&70), Some(&50)));
     ///
-    /// // The same name twice is refused, as is a dead name.
+    /// // The same key twice is refused, as is a dead key.
     /// assert!(accounts.get_disjoint_mut([alice, alice]).is_err());
     /// accounts.remove(bob);
     /// assert!(accounts.get_disjoint_mut([alice, bob]).is_err());
     /// ```
     pub fn get_disjoint_mut<const M: usize>(
         &mut self,
-        names: [EntryName<T>; M],
+        keys: [Key<T>; M],
     ) -> Result<[&mut T; M], GetDisjointMutError> {
-        // Each name's slot beside its position in `names`, sorted by slot, so a repeat sits next to
+        // Each key's slot beside its position in `keys`, sorted by slot, so a repeat sits next to
         // its twin and the slots can be split off the table from the low end up.
         let mut slots = [(0, 0); M];
-        for (position, name) in names.into_iter().enumerate() {
+        for (position, key) in keys.into_iter().enumerate() {
             let slot = self
-                .slot_index(name)
+                .slot_index(key)
                 .ok_or(GetDisjointMutError::UnresolvedName { position })?;
             slots[position] = (slot, position);
         }
@@ -659,7 +659,7 @@ impl<T, const N: usize> Table<T, N> {
         Ok(found.map(|entry| entry.expect("a slot that resolved holds its entry")))
     }
 
-    /// Remove and return the entry, bumping the slot's generation: from this moment `name` (and
+    /// Remove and return the entry, bumping the slot's generation: from this moment `key` (and
     /// every copy of it, wherever it is held) resolves to `None`, forever. The bump saturates, so
     /// the occupant at `RETIRED - 1` leaves its slot retired rather than wrapping it to 0.
     ///
@@ -670,10 +670,10 @@ impl<T, const N: usize> Table<T, N> {
     /// let a = t.insert("a".to_string()).unwrap();
     /// let copy = a;
     /// assert_eq!(t.remove(a).as_deref(), Some("a"));
-    /// assert_eq!(t.remove(copy), None, "every copy of the name died with the entry");
+    /// assert_eq!(t.remove(copy), None, "every copy of the key died with the entry");
     /// ```
-    pub fn remove(&mut self, name: EntryName<T>) -> Option<T> {
-        let slot = self.slot_index(name)?;
+    pub fn remove(&mut self, key: Key<T>) -> Option<T> {
+        let slot = self.slot_index(key)?;
         let value = self.slots[slot].take()?;
         self.generations[slot] = self.generations[slot].saturating_add(1);
         self.live -= 1;
@@ -697,8 +697,8 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// Remove every entry, bumping each occupied slot's generation as
-    /// [`remove`](Self::remove) does: every name the table had minted resolves to `None` from this
-    /// moment, and the next insert into a cleared slot mints a new name. Free slots keep their
+    /// [`remove`](Self::remove) does: every key the table had minted resolves to `None` from this
+    /// moment, and the next insert into a cleared slot mints a new key. Free slots keep their
     /// generations, and an occupant at the last generation leaves its slot retired. The cost is
     /// what the table held, not `N`.
     ///
@@ -710,7 +710,7 @@ impl<T, const N: usize> Table<T, N> {
     /// t.clear();
     /// assert!(t.is_empty());
     /// assert_eq!(t.get(a), None);
-    /// assert_ne!(t.insert(2).ok(), Some(a), "the cleared slot mints a new name");
+    /// assert_ne!(t.insert(2).ok(), Some(a), "the cleared slot mints a new key");
     /// ```
     pub fn clear(&mut self) {
         let top = self.top;
@@ -728,8 +728,8 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// Keep only the entries `keep` accepts: `keep` sees each live entry once, in slot order, with
-    /// its name, and every entry it answers `false` for is removed as [`remove`](Self::remove)
-    /// removes it, so its name and every copy of it resolve to `None` from then on. `keep` may
+    /// its key, and every entry it answers `false` for is removed as [`remove`](Self::remove)
+    /// removes it, so its key and every copy of it resolve to `None` from then on. `keep` may
     /// change an entry it keeps. The cost is what the table holds, not `N`.
     ///
     /// If `keep` panics, the entries it already refused are removed and the rest stay, and the
@@ -739,26 +739,26 @@ impl<T, const N: usize> Table<T, N> {
     /// use generational_table::Table;
     ///
     /// let mut t: Table<u32, 8> = Table::new();
-    /// let names: Vec<_> = (1..=6).map(|v| t.insert(v).unwrap()).collect();
-    /// t.retain(|_name, value| *value % 2 == 0);
+    /// let keys: Vec<_> = (1..=6).map(|v| t.insert(v).unwrap()).collect();
+    /// t.retain(|_key, value| *value % 2 == 0);
     /// assert_eq!(t.values().copied().collect::<Vec<_>>(), [2, 4, 6]);
-    /// assert_eq!(t.get(names[0]), None, "a refused entry's name is dead");
-    /// assert_eq!(t.get(names[1]), Some(&2));
+    /// assert_eq!(t.get(keys[0]), None, "a refused entry's key is dead");
+    /// assert_eq!(t.get(keys[1]), Some(&2));
     /// ```
-    pub fn retain(&mut self, mut keep: impl FnMut(EntryName<T>, &mut T) -> bool) {
+    pub fn retain(&mut self, mut keep: impl FnMut(Key<T>, &mut T) -> bool) {
         // A `for` over `N` with a `break`, as in `remove`, so CBMC sees the bound. `top` only comes
         // down as entries go, and every slot at or above it is free, so the walk misses nothing.
         for slot in 0..N {
             if slot >= self.top {
                 break;
             }
-            let name = Self::name(slot, self.generations[slot]);
+            let key = Self::key(slot, self.generations[slot]);
             let Some(value) = self.slots[slot].as_mut() else {
                 continue;
             };
-            if !keep(name, value) {
+            if !keep(key, value) {
                 // `remove` keeps the count, the bound and the cursor true before the entry drops.
-                drop(self.remove(name));
+                drop(self.remove(key));
             }
         }
     }
@@ -848,10 +848,10 @@ impl<T, const N: usize> Table<T, N> {
         Values::new(self)
     }
 
-    /// Every live entry with its current name, in slot order. For sweeps that must *remove* what
-    /// they find and so need the name, not just the value (for example, find every entry
-    /// that refers to something going away, then remove it by name). `values`/`values_mut` suffice when the caller
-    /// only needs the entry, as when each entry carries its own name.
+    /// Every live entry with its current key, in slot order. For sweeps that must *remove* what
+    /// they find and so need the key, not just the value (for example, find every entry
+    /// that refers to something going away, then remove it by key). `values`/`values_mut` suffice when the caller
+    /// only needs the entry, as when each entry carries its own key.
     ///
     /// ```
     /// use generational_table::Table;
@@ -866,27 +866,27 @@ impl<T, const N: usize> Table<T, N> {
         Iter::new(self)
     }
 
-    /// Every live entry with its current name, by mutable reference, in slot order. For sweeps
-    /// that change entries and also need each entry's name, which
+    /// Every live entry with its current key, by mutable reference, in slot order. For sweeps
+    /// that change entries and also need each entry's key, which
     /// [`values_mut`](Self::values_mut) does not give.
     ///
     /// ```
-    /// use generational_table::{EntryName, Table};
+    /// use generational_table::{Key, Table};
     ///
-    /// // Each entry records its own name, as `insert_with_name` would have handed it.
+    /// // Each entry records its own key, as `insert_with_key` would have handed it.
     /// let mut t: Table<(u64, &str), 4> = Table::new();
     /// t.insert((0, "a")).unwrap();
     /// t.insert((0, "b")).unwrap();
-    /// for (name, entry) in t.iter_mut() {
-    ///     entry.0 = name.to_bits();
+    /// for (key, entry) in t.iter_mut() {
+    ///     entry.0 = key.to_bits();
     /// }
-    /// assert!(t.iter().all(|(name, entry)| entry.0 == name.to_bits()));
+    /// assert!(t.iter().all(|(key, entry)| entry.0 == key.to_bits()));
     /// ```
     pub fn iter_mut(&mut self) -> IterMut<'_, T> {
         IterMut::new(self)
     }
 
-    /// Every live entry from slot `first_slot_index` onward, as `(slot, name, &T)`, in slot order.
+    /// Every live entry from slot `first_slot_index` onward, as `(slot, key, &T)`, in slot order.
     ///
     /// The slot index makes a sweep resumable across calls that give the lock back, which
     /// [`iter`](Self::iter) cannot be: removals below a slot do not move it, and if the entry at
@@ -898,8 +898,8 @@ impl<T, const N: usize> Table<T, N> {
     /// use generational_table::Table;
     ///
     /// let mut t: Table<&str, 4> = Table::new();
-    /// let a = t.insert_with_name(|_| "a").unwrap();
-    /// let b = t.insert_with_name(|_| "b").unwrap();
+    /// let a = t.insert_with_key(|_| "a").unwrap();
+    /// let b = t.insert_with_key(|_| "b").unwrap();
     ///
     /// // Resume after the first entry's slot and the second is what comes back.
     /// let (slot, _, _) = t.iter_from_slot_index(0).next().unwrap();
@@ -926,7 +926,7 @@ impl<T, const N: usize> Default for Table<T, N> {
 }
 
 /// Prints the table as `Table { len, slot_count, entries }`. `len` is the number of live entries
-/// and `slot_count` is `N`. `entries` is a map from each live entry's name (printed as its
+/// and `slot_count` is `N`. `entries` is a map from each live entry's key (printed as its
 /// generation and slot) to the entry, in slot order. Free and retired slots print nothing, so the output
 /// grows with the live entries and not with `N`, and printing never panics.
 ///
@@ -934,18 +934,18 @@ impl<T, const N: usize> Default for Table<T, N> {
 /// use generational_table::Table;
 ///
 /// let mut t: Table<&str, 1000> = Table::new();
-/// let a = t.insert_with_name(|_| "a").unwrap();
-/// t.insert_with_name(|_| "b").unwrap();
+/// let a = t.insert_with_key(|_| "a").unwrap();
+/// t.insert_with_key(|_| "b").unwrap();
 /// t.remove(a);
-/// let c = t.insert_with_name(|_| "c").unwrap();
+/// let c = t.insert_with_key(|_| "c").unwrap();
 ///
 /// assert_eq!(
 ///     format!("{t:?}"),
 ///     "Table { len: 2, slot_count: 1000, entries: \
-///      {EntryName { generation: 1, slot: 0 }: \"c\", EntryName { generation: 0, slot: 1 }: \"b\"} }"
+///      {Key { generation: 1, slot: 0 }: \"c\", Key { generation: 0, slot: 1 }: \"b\"} }"
 /// );
 ///
-/// // A clone resolves the same names, and then goes its own way.
+/// // A clone resolves the same keys, and then goes its own way.
 /// let mut copy = t.clone();
 /// assert_eq!(copy.get(c), Some(&"c"));
 /// copy.remove(c);
@@ -962,7 +962,7 @@ impl<T: fmt::Debug, const N: usize> fmt::Debug for Table<T, N> {
     }
 }
 
-/// The live entries of a table, printed as a map from name to entry.
+/// The live entries of a table, printed as a map from key to entry.
 struct LiveEntries<'a, T, const N: usize>(&'a Table<T, N>);
 
 impl<T: fmt::Debug, const N: usize> fmt::Debug for LiveEntries<'_, T, N> {
@@ -978,48 +978,45 @@ mod verification;
 mod tests {
     use super::*;
 
-    /// The first-name contract: the first insert into a fresh table is named 0.
+    /// The first-key contract: the first insert into a fresh table gets key 0.
     #[test]
-    fn the_first_name_is_zero() {
+    fn the_first_key_is_zero() {
         let mut t: Table<&str, 8> = Table::new();
-        assert_eq!(
-            t.insert_with_name(|_| "boot").ok(),
-            Some(EntryName::from_bits(0))
-        );
-        assert_eq!(t.get(EntryName::from_bits(0)), Some(&"boot"));
+        assert_eq!(t.insert_with_key(|_| "boot").ok(), Some(Key::from_bits(0)));
+        assert_eq!(t.get(Key::from_bits(0)), Some(&"boot"));
     }
 
-    /// The entry can carry its own name, which is how a record learns its own name.
+    /// The entry can carry its own key, which is how a record learns its own key.
     #[test]
-    fn the_entry_is_handed_its_name() {
+    fn the_entry_is_handed_its_key() {
         let mut t: Table<u64, 8> = Table::new();
-        let name = t.insert_with_name(|n| n.to_bits()).unwrap();
-        assert_eq!(t.get(name), Some(&name.to_bits()));
+        let key = t.insert_with_key(|n| n.to_bits()).unwrap();
+        assert_eq!(t.get(key), Some(&key.to_bits()));
     }
 
-    /// `iter` yields each live entry paired with the very name that resolves to it, and skips the
+    /// `iter` yields each live entry paired with the very key that resolves to it, and skips the
     /// dead. This is what lets a sweep find every entry that matches a test and then
-    /// remove it by name (an entry that does not carry its own name needs this).
+    /// remove it by key (an entry that does not carry its own key needs this).
     #[test]
-    fn iter_yields_names_that_resolve_to_their_entry() {
+    fn iter_yields_keys_that_resolve_to_their_entry() {
         let mut t: Table<&str, 4> = Table::new();
-        let a = t.insert_with_name(|_| "a").unwrap();
-        let b = t.insert_with_name(|_| "b").unwrap();
-        let c = t.insert_with_name(|_| "c").unwrap();
+        let a = t.insert_with_key(|_| "a").unwrap();
+        let b = t.insert_with_key(|_| "b").unwrap();
+        let c = t.insert_with_key(|_| "c").unwrap();
         t.remove(b); // a hole in the middle: iter must skip it
 
         let (mut count, mut saw_a, mut saw_c) = (0, false, false);
-        for (name, &value) in t.iter() {
+        for (key, &value) in t.iter() {
             count += 1;
-            // Every name iter hands back resolves to exactly that entry.
-            assert_eq!(t.get(name), Some(&value));
+            // Every key iter hands back resolves to exactly that entry.
+            assert_eq!(t.get(key), Some(&value));
             match value {
                 "a" => {
-                    assert_eq!(name, a);
+                    assert_eq!(key, a);
                     saw_a = true;
                 }
                 "c" => {
-                    assert_eq!(name, c);
+                    assert_eq!(key, c);
                     saw_c = true;
                 }
                 other => panic!("iter yielded a removed or unknown entry: {other}"),
@@ -1034,10 +1031,10 @@ mod tests {
     #[test]
     fn fold_yields_what_next_yields() {
         let mut t: Table<u32, 8> = Table::new();
-        let names: Vec<_> = (0..6).map(|v| t.insert(v).unwrap()).collect();
-        t.remove(names[0]);
-        t.remove(names[2]);
-        t.remove(names[5]);
+        let keys: Vec<_> = (0..6).map(|v| t.insert(v).unwrap()).collect();
+        t.remove(keys[0]);
+        t.remove(keys[2]);
+        t.remove(keys[5]);
         // A `for` loop calls `next`, never `fold`.
         fn by_next<I: Iterator>(walk: I) -> Vec<I::Item> {
             let mut out = Vec::new();
@@ -1072,34 +1069,34 @@ mod tests {
     #[test]
     fn a_full_table_refuses_and_does_not_call_the_closure() {
         let mut t: Table<u32, 2> = Table::new();
-        t.insert_with_name(|_| 1).unwrap();
-        t.insert_with_name(|_| 2).unwrap();
+        t.insert_with_key(|_| 1).unwrap();
+        t.insert_with_key(|_| 2).unwrap();
         assert_eq!(
-            t.insert_with_name(|_| unreachable!("closure ran on a full table"))
+            t.insert_with_key(|_| unreachable!("closure ran on a full table"))
                 .ok(),
             None
         );
         assert_eq!(t.len(), 2);
     }
 
-    /// Remove, then reuse: the slot comes back, the name does not.
+    /// Remove, then reuse: the slot comes back, the key does not.
     #[test]
-    fn reuse_changes_the_name_and_kills_the_old_one() {
+    fn reuse_changes_the_key_and_kills_the_old_one() {
         let mut t: Table<&str, 1> = Table::new();
-        let first = t.insert_with_name(|_| "first").unwrap();
+        let first = t.insert_with_key(|_| "first").unwrap();
         assert_eq!(t.remove(first), Some("first"));
 
-        let second = t.insert_with_name(|_| "second").unwrap();
-        assert_ne!(first, second, "a reused slot must mint a fresh name");
-        assert_eq!(t.get(first), None, "the dead name resolved");
+        let second = t.insert_with_key(|_| "second").unwrap();
+        assert_ne!(first, second, "a reused slot must mint a fresh key");
+        assert_eq!(t.get(first), None, "the dead key resolved");
         assert_eq!(t.get(second), Some(&"second"));
     }
 
     #[test]
     fn values_mut_sees_only_live_entries() {
         let mut t: Table<u32, 4> = Table::new();
-        let a = t.insert_with_name(|_| 1).unwrap();
-        t.insert_with_name(|_| 2).unwrap();
+        let a = t.insert_with_key(|_| 1).unwrap();
+        t.insert_with_key(|_| 2).unwrap();
         t.remove(a);
 
         let live: Vec<u32> = t.values_mut().map(|v| *v).collect();
@@ -1109,19 +1106,19 @@ mod tests {
 
     /// `get_mut` hands back the entry itself, and a write through it lands in that slot and no
     /// other. A caller that reaches every entry this way and `unwrap()`s the result on a hot path
-    /// would panic, rather than miss a lookup, if `get_mut` refused a live name.
+    /// would panic, rather than miss a lookup, if `get_mut` refused a live key.
     #[test]
     fn get_mut_reaches_the_live_entry_and_writes_through_it() {
         let mut t: Table<u32, 4> = Table::new();
-        let a = t.insert_with_name(|_| 1).unwrap();
-        let b = t.insert_with_name(|_| 2).unwrap();
+        let a = t.insert_with_key(|_| 1).unwrap();
+        let b = t.insert_with_key(|_| 2).unwrap();
 
-        *t.get_mut(a).expect("a live name must resolve") = 41;
+        *t.get_mut(a).expect("a live key must resolve") = 41;
         assert_eq!(t.get(a), Some(&41));
         assert_eq!(t.get(b), Some(&2), "the write landed in the wrong slot");
 
         t.remove(a);
-        assert_eq!(t.get_mut(a), None, "a dead name resolved through get_mut");
+        assert_eq!(t.get_mut(a), None, "a dead key resolved through get_mut");
     }
 
     /// Empty in both directions. `is_empty` exists because a
@@ -1131,7 +1128,7 @@ mod tests {
     fn a_table_is_empty_only_while_it_holds_nothing() {
         let mut t: Table<u32, 2> = Table::new();
         assert!(t.is_empty(), "a fresh table holds nothing");
-        let a = t.insert_with_name(|_| 9).unwrap();
+        let a = t.insert_with_key(|_| 9).unwrap();
         assert!(!t.is_empty());
         t.remove(a);
         assert!(t.is_empty(), "removing the last entry must empty the table");
@@ -1144,9 +1141,9 @@ mod tests {
     #[test]
     fn a_hole_below_the_bound_does_not_truncate_the_walk() {
         let mut t: Table<u32, 8> = Table::new();
-        let a = t.insert_with_name(|_| 10).unwrap();
-        let b = t.insert_with_name(|_| 20).unwrap();
-        let c = t.insert_with_name(|_| 30).unwrap();
+        let a = t.insert_with_key(|_| 10).unwrap();
+        let b = t.insert_with_key(|_| 20).unwrap();
+        let c = t.insert_with_key(|_| 30).unwrap();
 
         t.remove(b);
         assert_eq!(t.values().copied().collect::<Vec<_>>(), vec![10, 30]);
@@ -1170,7 +1167,7 @@ mod tests {
         );
 
         // And it grows again on the next insert, which first-fit puts back in the hole.
-        let d = t.insert_with_name(|_| 40).unwrap();
+        let d = t.insert_with_key(|_| 40).unwrap();
         assert_eq!(t.values().copied().collect::<Vec<_>>(), vec![10, 40]);
         assert_eq!(t.get(d), Some(&40));
         assert_eq!(
@@ -1185,8 +1182,8 @@ mod tests {
     #[test]
     fn an_emptied_table_costs_a_walk_nothing() {
         let mut t: Table<u32, 8> = Table::new();
-        let names: Vec<_> = (0..5).map(|i| t.insert_with_name(|_| i).unwrap()).collect();
-        for n in &names {
+        let keys: Vec<_> = (0..5).map(|i| t.insert_with_key(|_| i).unwrap()).collect();
+        for n in &keys {
             t.remove(*n);
         }
         assert_eq!(t.len(), 0);
@@ -1196,13 +1193,13 @@ mod tests {
     }
 
     /// The last occupant a slot takes leaves it retired: the slot is passed over from then on,
-    /// the name it carried stays dead, and the next insert lands in the slot after it. Without
-    /// the saturation the bump wraps to 0 and the slot's 2^32nd successor is named like its first.
+    /// the key it carried stays dead, and the next insert lands in the slot after it. Without
+    /// the saturation the bump wraps to 0 and the slot's 2^32nd successor gets the same key as its first.
     #[test]
     fn a_slot_at_its_last_generation_retires_on_removal() {
         let mut t: Table<u32, 2> = Table::new();
         t.generations[0] = Table::<u32, 2>::RETIRED - 1;
-        let last = t.insert_with_name(|_| 1).unwrap();
+        let last = t.insert_with_key(|_| 1).unwrap();
         assert_eq!(
             last.to_bits(),
             (u64::from(u32::MAX - 1) << 32),
@@ -1210,7 +1207,7 @@ mod tests {
         );
         assert_eq!(t.remove(last), Some(1));
 
-        let next = t.insert_with_name(|_| 2).unwrap();
+        let next = t.insert_with_key(|_| 2).unwrap();
         assert_eq!(
             next.to_bits() & 0xffff_ffff,
             1,
@@ -1218,9 +1215,9 @@ mod tests {
         );
         assert_eq!(t.get(last), None);
         assert_eq!(
-            t.get(EntryName::from_bits(u64::from(u32::MAX) << 32)),
+            t.get(Key::from_bits(u64::from(u32::MAX) << 32)),
             None,
-            "no name carries the retired generation"
+            "no key carries the retired generation"
         );
         assert_eq!(t.len(), 1);
     }
@@ -1232,7 +1229,7 @@ mod tests {
         let mut t: Table<u32, 2> = Table::new();
         t.generations = [Table::<u32, 2>::RETIRED; 2];
         assert_eq!(
-            t.insert_with_name(|_| unreachable!("closure ran on a retired table"))
+            t.insert_with_key(|_| unreachable!("closure ran on a retired table"))
                 .ok(),
             None
         );
@@ -1241,24 +1238,24 @@ mod tests {
 
     /// Out-of-range slots and wrong generations are both just `None`.
     #[test]
-    fn garbage_names_are_none() {
+    fn garbage_keys_are_none() {
         let mut t: Table<u32, 2> = Table::new();
-        t.insert_with_name(|_| 7).unwrap();
-        assert_eq!(t.get(EntryName::from_bits(1)), None); // valid slot, nothing there
-        assert_eq!(t.get(EntryName::from_bits(99)), None); // no such slot
-        assert_eq!(t.get(EntryName::from_bits(1 << 32)), None); // slot 0, wrong generation
-        assert_eq!(t.get(EntryName::NEVER_MINTED), None);
+        t.insert_with_key(|_| 7).unwrap();
+        assert_eq!(t.get(Key::from_bits(1)), None); // valid slot, nothing there
+        assert_eq!(t.get(Key::from_bits(99)), None); // no such slot
+        assert_eq!(t.get(Key::from_bits(1 << 32)), None); // slot 0, wrong generation
+        assert_eq!(t.get(Key::NEVER_MINTED), None);
     }
 
-    /// A name whose slot is past the table resolves to nothing, however its bits sit. Slot
-    /// `0x1_0000` with slot 0's live generation is the name a 16-bit `usize` would truncate onto
+    /// A key whose slot is past the table resolves to nothing, however its bits sit. Slot
+    /// `0x1_0000` with slot 0's live generation is the key a 16-bit `usize` would truncate onto
     /// slot 0, and the largest slot is the one no target can hold in 16 bits.
     #[test]
-    fn a_name_whose_slot_is_past_the_table_resolves_to_nothing() {
+    fn a_key_whose_slot_is_past_the_table_resolves_to_nothing() {
         let mut t: Table<u32, 2> = Table::new();
-        let first = t.insert_with_name(|_| 7).unwrap();
+        let first = t.insert_with_key(|_| 7).unwrap();
         for high_slot in [0x1_0000, 0x1_0001, 0xffff_ffff] {
-            let past = EntryName::from_bits(first.to_bits() | high_slot);
+            let past = Key::from_bits(first.to_bits() | high_slot);
             assert_eq!(t.slot_index(past), None, "slot {high_slot:#x} resolved");
             assert_eq!(t.get(past), None);
             assert_eq!(t.remove(past), None);
@@ -1266,45 +1263,45 @@ mod tests {
         assert_eq!(
             t.get(first),
             Some(&7),
-            "a refused name disturbed the live entry"
+            "a refused key disturbed the live entry"
         );
     }
 
-    /// A word survives the trip through a name unchanged, so a boundary that carries plain words
+    /// A word survives the trip through a key unchanged, so a boundary that carries plain words
     /// (a syscall register, an atomic) loses nothing by converting at its edge.
     #[test]
-    fn a_name_round_trips_through_its_bits() {
+    fn a_key_round_trips_through_its_bits() {
         let mut t: Table<u32, 4> = Table::new();
-        t.insert_with_name(|_| 1).unwrap();
-        let name = t.insert_with_name(|_| 2).unwrap();
-        assert_eq!(EntryName::<u32>::from_bits(name.to_bits()), name);
-        assert_eq!(t.get(EntryName::from_bits(name.to_bits())), Some(&2));
-        assert_eq!(EntryName::<u32>::NEVER_MINTED.to_bits(), u64::MAX);
+        t.insert_with_key(|_| 1).unwrap();
+        let key = t.insert_with_key(|_| 2).unwrap();
+        assert_eq!(Key::<u32>::from_bits(key.to_bits()), key);
+        assert_eq!(t.get(Key::from_bits(key.to_bits())), Some(&2));
+        assert_eq!(Key::<u32>::NEVER_MINTED.to_bits(), u64::MAX);
     }
 
     /// The sentinel stays unminted even when every slot is driven to its last generation: the slot
-    /// a name would need is past any table, and the generation it carries is the retired one.
+    /// a key would need is past any table, and the generation it carries is the retired one.
     #[test]
-    fn no_table_mints_the_never_minted_name() {
+    fn no_table_mints_the_never_minted_key() {
         let mut t: Table<u32, 2> = Table::new();
         t.generations = [Table::<u32, 2>::RETIRED - 1; 2];
-        let a = t.insert_with_name(|_| 1).unwrap();
-        let b = t.insert_with_name(|_| 2).unwrap();
-        assert_ne!(a, EntryName::NEVER_MINTED);
-        assert_ne!(b, EntryName::NEVER_MINTED);
+        let a = t.insert_with_key(|_| 1).unwrap();
+        let b = t.insert_with_key(|_| 2).unwrap();
+        assert_ne!(a, Key::NEVER_MINTED);
+        assert_ne!(b, Key::NEVER_MINTED);
         t.remove(a);
         t.remove(b);
-        assert_eq!(t.insert_with_name(|_| 3).ok(), None, "both slots retired");
+        assert_eq!(t.insert_with_key(|_| 3).ok(), None, "both slots retired");
     }
 
-    /// `insert` stores the value under the name `insert_with_name` would have minted, and a full table
+    /// `insert` stores the value under the key `insert_with_key` would have minted, and a full table
     /// refuses it and hands the same value back, neither dropped nor copied.
     #[test]
-    fn insert_names_the_value_and_a_full_table_hands_it_back() {
+    fn insert_keys_the_value_and_a_full_table_hands_it_back() {
         use std::rc::Rc;
         let mut t: Table<Rc<u32>, 2> = Table::new();
         let a = t.insert(Rc::new(1)).unwrap();
-        assert_eq!(a, EntryName::from_bits(0));
+        assert_eq!(a, Key::from_bits(0));
         let b = t.insert(Rc::new(2)).unwrap();
         assert_eq!(t.get(b).map(|v| **v), Some(2));
         assert_eq!(t.len(), 2);
@@ -1325,24 +1322,24 @@ mod tests {
 
     /// `contains_key` answers exactly what `get` answers.
     #[test]
-    fn contains_key_holds_for_live_names_only() {
+    fn contains_key_holds_for_live_keys_only() {
         let mut t: Table<u32, 2> = Table::new();
         let a = t.insert(1).unwrap();
         let b = t.insert(2).unwrap();
         assert!(t.contains_key(a) && t.contains_key(b));
         t.remove(a);
-        assert!(!t.contains_key(a), "a removed name is still a key");
+        assert!(!t.contains_key(a), "a removed key is still a key");
         assert!(t.contains_key(b));
         let c = t.insert(3).unwrap();
         assert!(t.contains_key(c) && !t.contains_key(a));
-        assert!(!t.contains_key(EntryName::NEVER_MINTED));
-        assert!(!t.contains_key(EntryName::from_bits(99)));
+        assert!(!t.contains_key(Key::NEVER_MINTED));
+        assert!(!t.contains_key(Key::from_bits(99)));
     }
 
-    /// `iter_mut` pairs each live entry with the name that resolves to it, skips holes, and a
+    /// `iter_mut` pairs each live entry with the key that resolves to it, skips holes, and a
     /// write through it lands in that entry.
     #[test]
-    fn iter_mut_yields_each_live_name_and_writes_through() {
+    fn iter_mut_yields_each_live_key_and_writes_through() {
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(10).unwrap();
         let b = t.insert(20).unwrap();
@@ -1350,8 +1347,8 @@ mod tests {
         t.remove(b);
 
         let mut seen = Vec::new();
-        for (name, value) in t.iter_mut() {
-            seen.push(name);
+        for (key, value) in t.iter_mut() {
+            seen.push(key);
             *value += 1;
         }
         assert_eq!(seen, vec![a, c]);
@@ -1374,10 +1371,10 @@ mod tests {
         assert_eq!(Table::<u8, 1>::new().slot_count(), 1);
     }
 
-    /// `clear` empties the table, kills every name it held, brings the walk bound to zero, and
-    /// leaves each cleared slot to mint a fresh name. Free slots keep their generations.
+    /// `clear` empties the table, kills every key it held, brings the walk bound to zero, and
+    /// leaves each cleared slot to mint a fresh key. Free slots keep their generations.
     #[test]
-    fn clear_kills_every_name_and_empties_every_walk() {
+    fn clear_kills_every_key_and_empties_every_walk() {
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(1).unwrap();
         let b = t.insert(2).unwrap();
@@ -1389,8 +1386,8 @@ mod tests {
         assert!(t.is_empty());
         assert_eq!(t.top, 0, "a cleared table still walks slots");
         assert_eq!(t.values().count(), 0);
-        for name in [a, b, c] {
-            assert!(t.get(name).is_none(), "a name survived clear");
+        for key in [a, b, c] {
+            assert!(t.get(key).is_none(), "a key survived clear");
         }
         assert_eq!(t.generations, [1, 1, 1, 7], "only occupied slots move");
 
@@ -1445,16 +1442,16 @@ mod tests {
     #[test]
     fn the_scan_cursor_follows_every_operation() {
         let mut t: Table<u32, 4> = Table::new();
-        let names: Vec<_> = (0..4).map(|i| t.insert(i).unwrap()).collect();
+        let keys: Vec<_> = (0..4).map(|i| t.insert(i).unwrap()).collect();
         assert_eq!(t.scan_from, 4);
         assert_eq!(t.insert(9).ok(), None);
         assert_eq!(t.scan_from, 4, "a refused insert moved the cursor");
 
-        t.remove(names[2]);
+        t.remove(keys[2]);
         assert_eq!(t.scan_from, 2);
-        t.remove(names[3]);
+        t.remove(keys[3]);
         assert_eq!(t.scan_from, 2, "a higher removal raised the cursor");
-        t.remove(names[1]);
+        t.remove(keys[1]);
         assert_eq!(t.scan_from, 1);
 
         let refilled = t.insert(5).unwrap();
@@ -1499,70 +1496,70 @@ mod tests {
         );
     }
 
-    /// A name prints as its generation and slot, and needs nothing of the entry type to do so.
+    /// A key prints as its generation and slot, and needs nothing of the entry type to do so.
     #[test]
-    fn a_name_prints_its_generation_and_slot() {
+    fn a_key_prints_its_generation_and_slot() {
         struct NotDebug;
-        let name = EntryName::<NotDebug>::from_bits((3 << 32) | 5);
-        assert_eq!(format!("{name:?}"), "EntryName { generation: 3, slot: 5 }");
+        let key = Key::<NotDebug>::from_bits((3 << 32) | 5);
+        assert_eq!(format!("{key:?}"), "Key { generation: 3, slot: 5 }");
     }
 
-    /// The alternate form indents a name like any other struct.
+    /// The alternate form indents a key like any other struct.
     #[test]
-    fn a_name_pretty_prints_with_indented_fields() {
-        let name = EntryName::<u8>::from_bits((3 << 32) | 5);
+    fn a_key_pretty_prints_with_indented_fields() {
+        let key = Key::<u8>::from_bits((3 << 32) | 5);
         assert_eq!(
-            format!("{name:#?}"),
-            "EntryName {\n    generation: 3,\n    slot: 5,\n}"
+            format!("{key:#?}"),
+            "Key {\n    generation: 3,\n    slot: 5,\n}"
         );
     }
 
-    /// Names order by their packed value, so they key a `BTreeMap` and sort, and nothing of the
+    /// Keys order by their packed value, so they key a `BTreeMap` and sort, and nothing of the
     /// entry type is needed for either.
     #[test]
-    fn names_order_by_packed_value_without_bounds_on_the_entry() {
+    fn keys_order_by_packed_value_without_bounds_on_the_entry() {
         use std::collections::BTreeMap;
         struct Bare;
-        let low = EntryName::<Bare>::from_bits(1 << 32);
-        let high_slot = EntryName::<Bare>::from_bits(5);
-        let never_minted = EntryName::<Bare>::NEVER_MINTED;
+        let low = Key::<Bare>::from_bits(1 << 32);
+        let high_slot = Key::<Bare>::from_bits(5);
+        let never_minted = Key::<Bare>::NEVER_MINTED;
         assert!(high_slot < low, "the generation outranks the slot");
         assert!(low < never_minted);
         assert_eq!(low.cmp(&low), Ordering::Equal);
         assert_eq!(low.partial_cmp(&never_minted), Some(Ordering::Less));
 
-        let mut names = vec![never_minted, low, high_slot];
-        names.sort();
-        assert_eq!(names, vec![high_slot, low, never_minted]);
+        let mut keys = vec![never_minted, low, high_slot];
+        keys.sort();
+        assert_eq!(keys, vec![high_slot, low, never_minted]);
 
-        let mut by_name = BTreeMap::new();
-        by_name.insert(low, "low");
-        by_name.insert(high_slot, "high slot");
-        assert_eq!(by_name.get(&low), Some(&"low"));
+        let mut by_key = BTreeMap::new();
+        by_key.insert(low, "low");
+        by_key.insert(high_slot, "high slot");
+        assert_eq!(by_key.get(&low), Some(&"low"));
         assert_eq!(
-            by_name.keys().copied().collect::<Vec<_>>(),
+            by_key.keys().copied().collect::<Vec<_>>(),
             vec![high_slot, low]
         );
     }
 
-    /// A name hashes and compares by its bits, and needs nothing of the entry type.
+    /// A key hashes and compares by its bits, and needs nothing of the entry type.
     #[test]
-    fn a_name_is_hashable_and_copyable_without_bounds_on_the_entry() {
+    fn a_key_is_hashable_and_copyable_without_bounds_on_the_entry() {
         use std::collections::HashSet;
         struct Bare;
-        let name = EntryName::<Bare>::from_bits(7);
-        let copy = name;
+        let key = Key::<Bare>::from_bits(7);
+        let copy = key;
         let mut set = HashSet::new();
-        set.insert(name);
+        set.insert(key);
         assert!(set.contains(&copy));
-        assert!(!set.contains(&EntryName::from_bits(8)));
+        assert!(!set.contains(&Key::from_bits(8)));
 
         use std::hash::{BuildHasher, RandomState};
         let state = RandomState::new();
-        assert_eq!(state.hash_one(name), state.hash_one(copy));
+        assert_eq!(state.hash_one(key), state.hash_one(copy));
         assert_ne!(
-            state.hash_one(name),
-            state.hash_one(EntryName::<Bare>::from_bits(8))
+            state.hash_one(key),
+            state.hash_one(Key::<Bare>::from_bits(8))
         );
     }
 
@@ -1582,14 +1579,14 @@ mod tests {
     fn debug_prints_only_live_entries_with_their_generations() {
         let mut t: Table<u32, 4> = Table::new();
         t.generations[3] = Table::<u32, 4>::RETIRED;
-        let a = t.insert_with_name(|_| 10).unwrap();
-        t.insert_with_name(|_| 20).unwrap();
+        let a = t.insert_with_key(|_| 10).unwrap();
+        t.insert_with_key(|_| 20).unwrap();
         t.remove(a);
-        t.insert_with_name(|_| 30).unwrap();
+        t.insert_with_key(|_| 30).unwrap();
         assert_eq!(
             format!("{t:?}"),
-            "Table { len: 2, slot_count: 4, entries: {EntryName { generation: 1, slot: 0 }: 30, \
-             EntryName { generation: 0, slot: 1 }: 20} }"
+            "Table { len: 2, slot_count: 4, entries: {Key { generation: 1, slot: 0 }: 30, \
+             Key { generation: 0, slot: 1 }: 20} }"
         );
     }
 
@@ -1598,7 +1595,7 @@ mod tests {
     #[test]
     fn debug_output_does_not_grow_with_capacity() {
         let mut t: Table<u32, 10_000> = Table::new();
-        t.insert_with_name(|_| 1).unwrap();
+        t.insert_with_key(|_| 1).unwrap();
         assert!(format!("{t:?}").len() < 120);
         let retired: Table<u32, 2> = Table {
             generations: [Table::<u32, 2>::RETIRED; 2],
@@ -1614,24 +1611,24 @@ mod tests {
     #[test]
     fn debug_supports_the_alternate_form() {
         let mut t: Table<u32, 2> = Table::new();
-        t.insert_with_name(|_| 5).unwrap();
+        t.insert_with_key(|_| 5).unwrap();
         let pretty = format!("{t:#?}");
         assert!(pretty.contains("len: 1,") && pretty.contains("slot_count: 2,"));
     }
 
-    /// A clone resolves every name the original does, including after reuse, and keeps dead names
+    /// A clone resolves every key the original does, including after reuse, and keeps dead keys
     /// dead. The two then change independently.
     #[test]
-    fn a_clone_resolves_the_same_names_and_then_diverges() {
+    fn a_clone_resolves_the_same_keys_and_then_diverges() {
         let mut t: Table<String, 3> = Table::new();
-        let a = t.insert_with_name(|_| "a".into()).unwrap();
-        let b = t.insert_with_name(|_| "b".into()).unwrap();
+        let a = t.insert_with_key(|_| "a".into()).unwrap();
+        let b = t.insert_with_key(|_| "b".into()).unwrap();
         t.remove(a);
-        let c = t.insert_with_name(|_| "c".into()).unwrap();
+        let c = t.insert_with_key(|_| "c".into()).unwrap();
 
         let mut copy = t.clone();
         assert_eq!(copy.len(), t.len());
-        assert_eq!(copy.get(a), None, "a dead name came back in the clone");
+        assert_eq!(copy.get(a), None, "a dead key came back in the clone");
         assert_eq!(copy.get(b), t.get(b));
         assert_eq!(copy.get(c), t.get(c));
         assert_eq!(
@@ -1639,9 +1636,9 @@ mod tests {
             t.iter().collect::<Vec<_>>()
         );
 
-        // The clone keeps minting the names the original would.
-        let next_original = t.clone().insert_with_name(|_| "d".into()).ok();
-        assert_eq!(copy.insert_with_name(|_| "d".into()).ok(), next_original);
+        // The clone keeps minting the keys the original would.
+        let next_original = t.clone().insert_with_key(|_| "d".into()).ok();
+        assert_eq!(copy.insert_with_key(|_| "d".into()).ok(), next_original);
 
         copy.remove(b);
         assert_eq!(
@@ -1658,29 +1655,29 @@ mod tests {
         let mut t: Table<u32, 2> = Table::new();
         t.generations[0] = Table::<u32, 2>::RETIRED;
         let mut copy = t.clone();
-        let name = copy.insert_with_name(|_| 1).unwrap();
-        assert_eq!(name.to_bits() & 0xffff_ffff, 1);
+        let key = copy.insert_with_key(|_| 1).unwrap();
+        assert_eq!(key.to_bits() & 0xffff_ffff, 1);
     }
 
-    /// `retain` hands each live entry its own name, in slot order, removes what it refuses as
+    /// `retain` hands each live entry its own key, in slot order, removes what it refuses as
     /// `remove` does, and keeps a change made to an entry it keeps.
     #[test]
-    fn retain_removes_what_the_test_refuses_and_kills_those_names() {
+    fn retain_removes_what_the_test_refuses_and_kills_those_keys() {
         let mut t: Table<u32, 8> = Table::new();
-        let names: Vec<_> = (0..5).map(|v| t.insert(v).unwrap()).collect();
-        t.remove(names[1]);
+        let keys: Vec<_> = (0..5).map(|v| t.insert(v).unwrap()).collect();
+        t.remove(keys[1]);
 
         let mut seen = Vec::new();
-        t.retain(|name, value| {
-            seen.push(name);
+        t.retain(|key, value| {
+            seen.push(key);
             *value += 10;
             *value != 12 && *value != 14
         });
-        assert_eq!(seen, [names[0], names[2], names[3], names[4]]);
+        assert_eq!(seen, [keys[0], keys[2], keys[3], keys[4]]);
         assert_eq!(t.values().copied().collect::<Vec<_>>(), [10, 13]);
         assert_eq!(t.len(), 2);
-        assert_eq!(t.get(names[2]), None);
-        assert_eq!(t.get(names[4]), None);
+        assert_eq!(t.get(keys[2]), None);
+        assert_eq!(t.get(keys[4]), None);
         assert_eq!(t.generations[..5], [0, 1, 1, 0, 1]);
         assert_eq!(t.top, 4, "the bound came down past the refused top entry");
         assert_eq!(t.scan_from, 1, "the cursor sits at the lowest free slot");
@@ -1689,18 +1686,18 @@ mod tests {
     }
 
     /// Refusing everything empties the table and walks nothing after; keeping everything changes
-    /// no name.
+    /// no key.
     #[test]
     fn retain_of_all_or_nothing() {
         let mut t: Table<u32, 4> = Table::new();
-        let names: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
         t.retain(|_, _| true);
-        assert!(names.iter().all(|&n| t.contains_key(n)));
+        assert!(keys.iter().all(|&n| t.contains_key(n)));
         t.retain(|_, _| false);
         assert!(t.is_empty());
         assert_eq!(t.top, 0);
         assert_eq!(t.scan_from, 0);
-        assert!(names.iter().all(|&n| !t.contains_key(n)));
+        assert!(keys.iter().all(|&n| !t.contains_key(n)));
         t.retain(|_, _| unreachable!("an empty table has nothing to test"));
     }
 
@@ -1720,7 +1717,7 @@ mod tests {
     #[test]
     fn a_panicking_test_in_retain_leaves_the_table_whole() {
         let mut t: Table<u32, 4> = Table::new();
-        let names: Vec<_> = (0..4).map(|v| t.insert(v).unwrap()).collect();
+        let keys: Vec<_> = (0..4).map(|v| t.insert(v).unwrap()).collect();
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             t.retain(|_, value| match *value {
                 0 => false,
@@ -1730,35 +1727,35 @@ mod tests {
         }));
         assert!(result.is_err());
         assert_eq!(t.len(), 3);
-        assert!(!t.contains_key(names[0]));
-        assert!(names[1..].iter().all(|&n| t.contains_key(n)));
+        assert!(!t.contains_key(keys[0]));
+        assert!(keys[1..].iter().all(|&n| t.contains_key(n)));
         assert_eq!(t.values().count(), 3);
         assert_eq!(t.scan_from, 0);
     }
 
-    /// `get_disjoint_mut` hands back each named entry in the order of the names, whatever their
+    /// `get_disjoint_mut` hands back each entry in the order of the keys, whatever their
     /// slot order, and a write through each lands in that entry.
     #[test]
-    fn get_disjoint_mut_follows_the_order_of_the_names() {
+    fn get_disjoint_mut_follows_the_order_of_the_keys() {
         let mut t: Table<u32, 5> = Table::new();
-        let names: Vec<_> = (0..5).map(|v| t.insert(v * 10).unwrap()).collect();
-        let [d, a, c] = t.get_disjoint_mut([names[3], names[0], names[2]]).unwrap();
+        let keys: Vec<_> = (0..5).map(|v| t.insert(v * 10).unwrap()).collect();
+        let [d, a, c] = t.get_disjoint_mut([keys[3], keys[0], keys[2]]).unwrap();
         assert_eq!((*d, *a, *c), (30, 0, 20));
         *d += 1;
         *a += 2;
         *c += 3;
         assert_eq!(t.values().copied().collect::<Vec<_>>(), [2, 10, 23, 31, 40]);
 
-        let [only] = t.get_disjoint_mut([names[4]]).unwrap();
+        let [only] = t.get_disjoint_mut([keys[4]]).unwrap();
         *only = 7;
-        assert_eq!(t.get(names[4]), Some(&7));
+        assert_eq!(t.get(keys[4]), Some(&7));
         assert_eq!(t.get_disjoint_mut::<0>([]), Ok([]));
     }
 
-    /// Any dead, forged or repeated name refuses the whole borrow, each with its own cause, and a
-    /// dead name outranks a repeat.
+    /// Any dead, forged or repeated key refuses the whole borrow, each with its own cause, and a
+    /// dead key outranks a repeat.
     #[test]
-    fn get_disjoint_mut_refuses_a_dead_forged_or_repeated_name() {
+    fn get_disjoint_mut_refuses_a_dead_forged_or_repeated_key() {
         use GetDisjointMutError::{RepeatedName, UnresolvedName};
         let mut t: Table<u32, 4> = Table::new();
         let a = t.insert(1).unwrap();
@@ -1773,13 +1770,11 @@ mod tests {
             "the positions are the caller's, not the sorted order's"
         );
         assert_eq!(
-            t.get_disjoint_mut([a, EntryName::NEVER_MINTED])
-                .unwrap_err(),
+            t.get_disjoint_mut([a, Key::NEVER_MINTED]).unwrap_err(),
             UnresolvedName { position: 1 }
         );
         assert_eq!(
-            t.get_disjoint_mut([EntryName::from_bits(3), a])
-                .unwrap_err(),
+            t.get_disjoint_mut([Key::from_bits(3), a]).unwrap_err(),
             UnresolvedName { position: 0 }
         );
         t.remove(b);
@@ -1787,7 +1782,7 @@ mod tests {
         assert_eq!(
             t.get_disjoint_mut([c, b]).unwrap_err(),
             UnresolvedName { position: 1 },
-            "a dead name reached its slot"
+            "a dead key reached its slot"
         );
         assert_eq!(
             t.get_disjoint_mut([a, b, a]).unwrap_err(),
@@ -1803,7 +1798,7 @@ mod tests {
         is_error(GetDisjointMutError::UnresolvedName { position: 0 });
         assert_eq!(
             GetDisjointMutError::UnresolvedName { position: 0 }.to_string(),
-            "a name resolves to no entry"
+            "a key resolves to no entry"
         );
         assert_eq!(
             GetDisjointMutError::RepeatedName {
@@ -1811,21 +1806,21 @@ mod tests {
                 second: 1
             }
             .to_string(),
-            "a name repeats"
+            "a key repeats"
         );
     }
 
-    /// A refused `insert_with_name` hands its closure back unrun, with what it captured, and the
+    /// A refused `insert_with_key` hands its closure back unrun, with what it captured, and the
     /// closure fills the slot a later insert finds.
     #[test]
-    fn insert_with_name_hands_the_closure_back() {
+    fn insert_with_key_hands_the_closure_back() {
         let mut t: Table<String, 1> = Table::new();
         let first = t.insert("first".to_string()).unwrap();
         let captured = "second".to_string();
-        let refused = t.insert_with_name(move |_| captured).unwrap_err();
+        let refused = t.insert_with_key(move |_| captured).unwrap_err();
         assert_eq!(t.len(), 1);
         t.remove(first);
-        let again = t.insert_with_name(refused.into_inner()).unwrap();
+        let again = t.insert_with_key(refused.into_inner()).unwrap();
         assert_eq!(t.get(again).map(String::as_str), Some("second"));
     }
 

@@ -1,38 +1,38 @@
-//! Machine-checked proofs, with Kani. These are the properties a caller that stores names in
+//! Machine-checked proofs, with Kani. These are the properties a caller that stores keys in
 //! long-lived records leans on. A two-slot table exhibits every case that matters: the slot in
 //! question, a different slot, and reuse.
 
 use super::*;
 
-/// Falsification: replayable `falsifications/verification.a_removed_name_never_resolves_again.patch`
-/// A removed name never resolves again, even after its slot is reused. This is the
+/// Falsification: replayable `falsifications/verification.a_removed_key_never_resolves_again.patch`
+/// A removed key never resolves again, even after its slot is reused. This is the
 /// safety a never-reused counter would give, kept under reuse: the
-/// old name and the new occupant's name differ (the generation moved), so `get`, `get_mut`,
+/// old key and the new occupant's key differ (the generation moved), so `get`, `get_mut`,
 /// and `remove` all refuse the old one. The table starts at any generations at all, the last
 /// one before retirement and a retired slot included, so this holds for the 2^32nd reuse as
-/// for the first; [`a_removed_name_stays_dead_whatever_comes_after`] carries it forward.
+/// for the first; [`a_removed_key_stays_dead_whatever_comes_after`] carries it forward.
 #[kani::proof]
 #[kani::unwind(3)]
-fn a_removed_name_never_resolves_again() {
+fn a_removed_key_never_resolves_again() {
     let mut t: Table<u8, 2> = Table::new();
     t.generations = [kani::any(), kani::any()];
     kani::cover!(
         t.generations[0] == Table::<u8, 2>::RETIRED - 1,
         "the last occupant a slot takes"
     );
-    let Ok(name) = t.insert_with_name(|_| kani::any()) else {
+    let Ok(key) = t.insert_with_key(|_| kani::any()) else {
         return;
     };
-    t.remove(name);
+    t.remove(key);
 
-    // Reuse the slot: the new occupant must not be reachable through the dead name.
-    let reused = t.insert_with_name(|_| kani::any());
-    if let Ok(new_name) = reused {
-        assert_ne!(new_name, name);
+    // Reuse the slot: the new occupant must not be reachable through the dead key.
+    let reused = t.insert_with_key(|_| kani::any());
+    if let Ok(new_key) = reused {
+        assert_ne!(new_key, key);
     }
-    assert!(t.get(name).is_none());
-    assert!(t.get_mut(name).is_none());
-    assert!(t.remove(name).is_none());
+    assert!(t.get(key).is_none());
+    assert!(t.get_mut(key).is_none());
+    assert!(t.remove(key).is_none());
 }
 
 /// A table in any state the operations can reach, for N = 2: each slot free or live, with
@@ -63,38 +63,38 @@ fn can_take(t: &Table<u8, 2>, slot: usize) -> bool {
     t.slots[slot].is_none() && t.generations[slot] != Table::<u8, 2>::RETIRED
 }
 
-/// One insert, one remove of any name, one clear, or one retain with any answers: every
+/// One insert, one remove of any key, one clear, or one retain with any answers: every
 /// operation that changes a slot or a generation.
 fn any_operation(t: &mut Table<u8, 2>) {
     match kani::any::<u8>() {
         0 => {
-            let _ = t.insert_with_name(|_| kani::any());
+            let _ = t.insert_with_key(|_| kani::any());
         }
         1 => t.clear(),
         2 => t.retain(|_, _| kani::any()),
         _ => {
-            let _ = t.remove(EntryName::from_bits(kani::any()));
+            let _ = t.remove(Key::from_bits(kani::any()));
         }
     }
 }
 
-/// Falsification: replayable `falsifications/verification.a_removed_name_stays_dead_whatever_comes_after.patch`
-/// A dead name stays dead whatever operations follow, with no bound on how many. The
-/// induction step: from any reachable table and any name whose generation is below its slot's,
+/// Falsification: replayable `falsifications/verification.a_removed_key_stays_dead_whatever_comes_after.patch`
+/// A dead key stays dead whatever operations follow, with no bound on how many. The
+/// induction step: from any reachable table and any key whose generation is below its slot's,
 /// which is what a removal leaves behind, two arbitrary operations keep the slot's generation
-/// above the name's and every live slot below `RETIRED`, and the name resolves nowhere. Both
+/// above the key's and every live slot below `RETIRED`, and the key resolves nowhere. Both
 /// facts are what the step assumes, so they hold after any number of operations, and a slot
-/// reused 2^32 times cannot bring an old name back. Two operations, not one, because a
+/// reused 2^32 times cannot bring an old key back. Two operations, not one, because a
 /// wrapping table needs an insert and a remove to come round.
 #[kani::proof]
 #[kani::unwind(3)]
-fn a_removed_name_stays_dead_whatever_comes_after() {
+fn a_removed_key_stays_dead_whatever_comes_after() {
     let mut t = any_reachable_table();
     let slot: usize = kani::any();
     kani::assume(slot < 2);
     let generation: u32 = kani::any();
     kani::assume(generation < t.generations[slot]);
-    let dead = Table::<u8, 2>::name(slot, generation);
+    let dead = Table::<u8, 2>::key(slot, generation);
     kani::cover!(
         t.generations[slot] == Table::<u8, 2>::RETIRED && t.slots[slot].is_none(),
         "a retired slot"
@@ -144,27 +144,27 @@ fn the_walk_bound_and_the_live_count_survive_any_operation() {
     assert_eq!(t.values_mut().count(), t.len());
     assert_eq!(t.iter_from_slot_index(0).count(), t.len());
 
-    // `iter_mut` walks the same entries under the same names as `iter`.
-    let mut names = [None; 2];
-    for (i, (name, _)) in t.iter_mut().enumerate() {
-        names[i] = Some(name);
+    // `iter_mut` walks the same entries under the same keys as `iter`.
+    let mut keys = [None; 2];
+    for (i, (key, _)) in t.iter_mut().enumerate() {
+        keys[i] = Some(key);
     }
-    let mut shared = t.iter().map(|(name, _)| name);
-    assert_eq!(names, [shared.next(), shared.next()]);
+    let mut shared = t.iter().map(|(key, _)| key);
+    assert_eq!(keys, [shared.next(), shared.next()]);
 }
 
-/// Falsification: replayable `falsifications/verification.a_cleared_table_resolves_no_name_it_held.patch`
-/// Clear kills every name the table held, for good. From any reachable table and any name, after
-/// `clear` the table is empty and walks nothing, the name resolves nowhere, and the entry the next
-/// insert takes is never named like an entry the table held before the clear: the cleared slot's
+/// Falsification: replayable `falsifications/verification.a_cleared_table_resolves_no_key_it_held.patch`
+/// Clear kills every key the table held, for good. From any reachable table and any key, after
+/// `clear` the table is empty and walks nothing, the key resolves nowhere, and the entry the next
+/// insert takes is never given a key the table held before the clear: the cleared slot's
 /// generation moved, as a removal moves it.
 #[kani::proof]
 #[kani::unwind(3)]
-fn a_cleared_table_resolves_no_name_it_held() {
+fn a_cleared_table_resolves_no_key_it_held() {
     let mut t = any_reachable_table();
-    let probe = EntryName::from_bits(kani::any());
+    let probe = Key::from_bits(kani::any());
     let was_live = t.contains_key(probe);
-    kani::cover!(was_live, "a live name before the clear");
+    kani::cover!(was_live, "a live key before the clear");
 
     t.clear();
     assert!(t.is_empty());
@@ -172,21 +172,21 @@ fn a_cleared_table_resolves_no_name_it_held() {
     assert!(t.slots.iter().all(Option::is_none));
     assert!(t.get(probe).is_none());
 
-    let next = t.insert_with_name(|_| kani::any()).ok();
+    let next = t.insert_with_key(|_| kani::any()).ok();
     if was_live {
-        assert_ne!(next, Some(probe), "a cleared name came back");
+        assert_ne!(next, Some(probe), "a cleared key came back");
     }
     assert!(!t.contains_key(probe) || !was_live);
 }
 
-/// Falsification: replayable `falsifications/verification.contains_key_and_get_agree_on_any_name.patch`
+/// Falsification: replayable `falsifications/verification.contains_key_and_get_agree_on_any_key.patch`
 /// `contains_key` is `get` without the reference: from any reachable table, for any `u64` at all,
-/// the two agree, so membership inherits every refusal `get` is proved to make (a removed name, a
-/// previous occupant's name, a forged word).
+/// the two agree, so membership inherits every refusal `get` is proved to make (a removed key, a
+/// previous occupant's key, a forged word).
 #[kani::proof]
-fn contains_key_and_get_agree_on_any_name() {
+fn contains_key_and_get_agree_on_any_key() {
     let t = any_reachable_table();
-    let probe = EntryName::from_bits(kani::any());
+    let probe = Key::from_bits(kani::any());
     assert_eq!(t.contains_key(probe), t.get(probe).is_some());
 }
 
@@ -195,7 +195,7 @@ fn contains_key_and_get_agree_on_any_name() {
 /// from any reachable table, after any operation, the cursor is at most `N` and no slot below it is
 /// free to take, which is what [`any_reachable_table`] assumes, and the next insert fills exactly
 /// the lowest free slot a scan from slot 0 would find, or refuses exactly when there is none. So
-/// every name the table mints is the name a first-fit scan from 0 would mint.
+/// every key the table mints is the key a first-fit scan from 0 would mint.
 #[kani::proof]
 #[kani::unwind(3)]
 fn the_scan_cursor_keeps_first_fit_order() {
@@ -211,73 +211,73 @@ fn the_scan_cursor_keeps_first_fit_order() {
     }
 
     let first_fit = (0..2).find(|&slot| can_take(&t, slot));
-    let name = t.insert_with_name(|_| kani::any()).ok();
+    let key = t.insert_with_key(|_| kani::any()).ok();
     assert_eq!(
-        name.map(|name| name.to_bits() & 0xffff_ffff),
+        key.map(|key| key.to_bits() & 0xffff_ffff),
         first_fit.map(|slot| slot as u64),
         "the insert left first-fit order"
     );
 }
 
-/// Falsification: replayable `falsifications/verification.live_names_are_distinct_and_resolve_to_their_own_entry.patch`
-/// Two live entries never share a name, and each name resolves to its own entry: the
+/// Falsification: replayable `falsifications/verification.live_keys_are_distinct_and_resolve_to_their_own_entry.patch`
+/// Two live entries never share a key, and each key resolves to its own entry: the
 /// packing cannot alias two occupants.
 #[kani::proof]
-fn live_names_are_distinct_and_resolve_to_their_own_entry() {
+fn live_keys_are_distinct_and_resolve_to_their_own_entry() {
     let mut t: Table<u8, 2> = Table::new();
     let (a_value, b_value): (u8, u8) = (kani::any(), kani::any());
-    let a = t.insert_with_name(|_| a_value).unwrap();
-    let b = t.insert_with_name(|_| b_value).unwrap();
+    let a = t.insert_with_key(|_| a_value).unwrap();
+    let b = t.insert_with_key(|_| b_value).unwrap();
 
     assert_ne!(a, b);
     assert_eq!(t.get(a).copied(), Some(a_value));
     assert_eq!(t.get(b).copied(), Some(b_value));
 }
 
-/// Falsification: replayable `falsifications/verification.a_name_the_table_never_minted_resolves_to_nothing.patch`
-/// A garbage name resolves to nothing. For any u64 whatsoever, the name `from_bits` makes of it
-/// either fails to resolve or is exactly the name the table minted: there is no input that
-/// reaches an entry through a name the table never issued. (A name may arrive from an untrusted
-/// caller; this is the "cannot forge" claim for names.)
+/// Falsification: replayable `falsifications/verification.a_key_the_table_never_minted_resolves_to_nothing.patch`
+/// A garbage key resolves to nothing. For any u64 whatsoever, the key `from_bits` makes of it
+/// either fails to resolve or is exactly the key the table minted: there is no input that
+/// reaches an entry through a key the table never issued. (A key may arrive from an untrusted
+/// caller; this is the "cannot forge" claim for keys.)
 #[kani::proof]
-fn a_name_the_table_never_minted_resolves_to_nothing() {
+fn a_key_the_table_never_minted_resolves_to_nothing() {
     let mut t: Table<u8, 2> = Table::new();
-    let minted = t.insert_with_name(|_| kani::any()).ok();
-    let probe = EntryName::from_bits(kani::any());
+    let minted = t.insert_with_key(|_| kani::any()).ok();
+    let probe = Key::from_bits(kani::any());
     if t.get(probe).is_some() {
         assert_eq!(Some(probe), minted);
     }
 }
 
-/// Falsification: replayable `falsifications/verification.insert_fills_what_insert_with_name_would_and_hands_a_refusal_back.patch`
-/// `insert` is `insert_with_name` with the value already made. From any reachable table it fills
-/// the slot `insert_with_name` would, under the same name, leaving the two tables alike, and the
-/// name reaches the value given. When it refuses, so does `insert_with_name`, the error hands back
+/// Falsification: replayable `falsifications/verification.insert_fills_what_insert_with_key_would_and_hands_a_refusal_back.patch`
+/// `insert` is `insert_with_key` with the value already made. From any reachable table it fills
+/// the slot `insert_with_key` would, under the same key, leaving the two tables alike, and the
+/// key reaches the value given. When it refuses, so does `insert_with_key`, the error hands back
 /// exactly the value given, and no entry, generation, live count or walk bound changes.
 #[kani::proof]
 #[kani::unwind(3)]
-fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
+fn insert_fills_what_insert_with_key_would_and_hands_a_refusal_back() {
     let mut t = any_reachable_table();
     let mut twin = t.clone();
     let (slots, generations, live, top) = (t.slots, t.generations, t.live, t.top);
     let value: u8 = kani::any();
     match t.insert(value) {
-        Ok(name) => {
+        Ok(key) => {
             kani::cover!(
-                name.to_bits() & 0xffff_ffff == 1,
+                key.to_bits() & 0xffff_ffff == 1,
                 "an insert past a taken slot"
             );
-            assert_eq!(twin.insert_with_name(|_| value).ok(), Some(name));
+            assert_eq!(twin.insert_with_key(|_| value).ok(), Some(key));
             for slot in 0..2 {
                 assert_eq!(t.slots[slot], twin.slots[slot]);
                 assert_eq!(t.generations[slot], twin.generations[slot]);
             }
             assert_eq!((t.live, t.top), (twin.live, twin.top));
-            assert_eq!(t.get(name), Some(&value), "the name reaches another value");
+            assert_eq!(t.get(key), Some(&value), "the key reaches another value");
         }
         Err(refused) => {
             kani::cover!(true, "a refused insert");
-            assert!(twin.insert_with_name(|_| value).is_err());
+            assert!(twin.insert_with_key(|_| value).is_err());
             assert_eq!(
                 refused.into_inner(),
                 value,
@@ -302,51 +302,51 @@ fn insert_fills_what_insert_with_name_would_and_hands_a_refusal_back() {
     }
 }
 
-/// Falsification: replayable `falsifications/verification.a_refused_borrow_points_at_the_names_that_caused_it.patch`
-/// A refused [`Table::get_disjoint_mut`] points at the names that caused it, by their positions
-/// in the caller's array, whatever order the slots sort in. For three names of any bits, against
-/// any reachable table: `UnresolvedName { position }` names the first name, in the caller's order,
-/// that resolves to nothing, and every name before it resolves; `RepeatedName { first, second }`
-/// comes only when every name resolves, with `first < second` and the two positions holding the
-/// same name; and a borrow that succeeds was given live names, no two the same.
+/// Falsification: replayable `falsifications/verification.a_refused_borrow_points_at_the_keys_that_caused_it.patch`
+/// A refused [`Table::get_disjoint_mut`] points at the keys that caused it, by their positions
+/// in the caller's array, whatever order the slots sort in. For three keys of any bits, against
+/// any reachable table: `UnresolvedName { position }` points at the first key, in the caller's order,
+/// that resolves to nothing, and every key before it resolves; `RepeatedName { first, second }`
+/// comes only when every key resolves, with `first < second` and the two positions holding the
+/// same key; and a borrow that succeeds was given live keys, no two the same.
 #[kani::proof]
 #[kani::unwind(4)]
-fn a_refused_borrow_points_at_the_names_that_caused_it() {
+fn a_refused_borrow_points_at_the_keys_that_caused_it() {
     let mut t = any_reachable_table();
-    let names: [EntryName<u8>; 3] = [
-        EntryName::from_bits(kani::any()),
-        EntryName::from_bits(kani::any()),
-        EntryName::from_bits(kani::any()),
+    let keys: [Key<u8>; 3] = [
+        Key::from_bits(kani::any()),
+        Key::from_bits(kani::any()),
+        Key::from_bits(kani::any()),
     ];
-    let outcome = t.get_disjoint_mut(names).map(|_| ());
+    let outcome = t.get_disjoint_mut(keys).map(|_| ());
     match outcome {
         Err(GetDisjointMutError::UnresolvedName { position }) => {
-            kani::cover!(position == 2, "a dead name behind two live ones");
+            kani::cover!(position == 2, "a dead key behind two live ones");
             assert!(position < 3);
             assert!(
-                !t.contains_key(names[position]),
-                "the position holds a live name"
+                !t.contains_key(keys[position]),
+                "the position holds a live key"
             );
-            for earlier in &names[..position] {
-                assert!(t.contains_key(*earlier), "an earlier name is dead");
+            for earlier in &keys[..position] {
+                assert!(t.contains_key(*earlier), "an earlier key is dead");
             }
         }
         Err(GetDisjointMutError::RepeatedName { first, second }) => {
-            kani::cover!(first == 0 && second == 2, "a repeat around another name");
+            kani::cover!(first == 0 && second == 2, "a repeat around another key");
             assert!(first < second && second < 3);
             assert_eq!(
-                names[first], names[second],
-                "the positions hold different names"
+                keys[first], keys[second],
+                "the positions hold different keys"
             );
-            for name in names {
-                assert!(t.contains_key(name), "a repeat outranked a dead name");
+            for key in keys {
+                assert!(t.contains_key(key), "a repeat outranked a dead key");
             }
         }
         Ok(()) => {
-            for (position, name) in names.into_iter().enumerate() {
-                assert!(t.contains_key(name));
-                for other in &names[position + 1..] {
-                    assert_ne!(name, *other);
+            for (position, key) in keys.into_iter().enumerate() {
+                assert!(t.contains_key(key));
+                for other in &keys[position + 1..] {
+                    assert_ne!(key, *other);
                 }
             }
         }
@@ -358,21 +358,21 @@ fn a_refused_borrow_points_at_the_names_that_caused_it() {
 /// (all eight, holes under a live entry and the empty table included), and every walk must
 /// report exactly as many entries as `len` claims. A subset rather than an operation sequence,
 /// which did not finish in a practical time under Kani. Unwound to five, past the longest walk
-/// over three slots: without one, the model checker found no bound for the named walks' loops.
+/// over three slots: without one, the model checker found no bound for the walks' loops.
 #[kani::proof]
 #[kani::unwind(5)]
 fn a_bounded_walk_yields_every_live_entry() {
     let mut t: Table<u8, 3> = Table::new();
-    let names = [
-        t.insert_with_name(|_| 1).unwrap(),
-        t.insert_with_name(|_| 2).unwrap(),
-        t.insert_with_name(|_| 3).unwrap(),
+    let keys = [
+        t.insert_with_key(|_| 1).unwrap(),
+        t.insert_with_key(|_| 2).unwrap(),
+        t.insert_with_key(|_| 3).unwrap(),
     ];
 
     let drop_it: [bool; 3] = [kani::any(), kani::any(), kani::any()];
-    for (name, drop_it) in names.iter().zip(drop_it) {
+    for (key, drop_it) in keys.iter().zip(drop_it) {
         if drop_it {
-            t.remove(*name);
+            t.remove(*key);
         }
     }
 
@@ -380,30 +380,30 @@ fn a_bounded_walk_yields_every_live_entry() {
     assert_eq!(t.values_mut().count(), t.len());
     assert_eq!(t.iter_from_slot_index(0).count(), t.len());
 
-    // And each survivor is still reachable by name, so the walk and the lookup agree.
-    for (name, dropped) in names.iter().zip(drop_it) {
-        assert_eq!(t.get(*name).is_some(), !dropped);
+    // And each survivor is still reachable by key, so the walk and the lookup agree.
+    for (key, dropped) in keys.iter().zip(drop_it) {
+        assert_eq!(t.get(*key).is_some(), !dropped);
     }
 }
 
-/// Falsification: replayable `falsifications/verification.a_clone_resolves_exactly_the_same_names.patch`
-/// A clone resolves exactly the names the original does: for any name at all, `get` agrees
-/// between the two tables, so a live name reaches an equal entry and a dead or forged name
+/// Falsification: replayable `falsifications/verification.a_clone_resolves_exactly_the_same_keys.patch`
+/// A clone resolves exactly the keys the original does: for any key at all, `get` agrees
+/// between the two tables, so a live key reaches an equal entry and a dead or forged key
 /// reaches nothing in both.
 #[kani::proof]
-fn a_clone_resolves_exactly_the_same_names() {
+fn a_clone_resolves_exactly_the_same_keys() {
     let t = any_reachable_table();
     let copy = t.clone();
-    let probe = EntryName::from_bits(kani::any());
+    let probe = Key::from_bits(kani::any());
     assert_eq!(t.get(probe), copy.get(probe));
     assert_eq!(t.len(), copy.len());
 }
 
 /// Falsification: replayable `falsifications/verification.retain_removes_exactly_what_the_test_refuses.patch`
 /// `retain` removes exactly the entries its test refuses, as `remove` would. From any reachable
-/// table and any answers, the test sees each live entry once under the name that resolves to it,
-/// a kept entry still resolves under that name, and a refused one resolves nowhere and leaves its
-/// slot one generation on, so the slot's next occupant is named anew.
+/// table and any answers, the test sees each live entry once under the key that resolves to it,
+/// a kept entry still resolves under that key, and a refused one resolves nowhere and leaves its
+/// slot one generation on, so the slot's next occupant gets a new key.
 #[kani::proof]
 #[kani::unwind(3)]
 fn retain_removes_exactly_what_the_test_refuses() {
@@ -411,25 +411,25 @@ fn retain_removes_exactly_what_the_test_refuses() {
     let before = t.clone();
     let keep: [bool; 2] = [kani::any(), kani::any()];
     let mut seen = [None; 2];
-    t.retain(|name, _| {
-        let slot = (name.to_bits() & 0xffff_ffff) as usize;
+    t.retain(|key, _| {
+        let slot = (key.to_bits() & 0xffff_ffff) as usize;
         assert!(seen[slot].is_none(), "the test saw an entry twice");
-        seen[slot] = Some(name);
+        seen[slot] = Some(key);
         keep[slot]
     });
 
     for slot in 0..2 {
-        let name = Table::<u8, 2>::name(slot, before.generations[slot]);
+        let key = Table::<u8, 2>::key(slot, before.generations[slot]);
         if before.slots[slot].is_none() {
             assert!(seen[slot].is_none(), "the test saw a free slot");
             assert_eq!(t.generations[slot], before.generations[slot]);
             continue;
         }
-        assert_eq!(seen[slot], Some(name), "the test saw the wrong name");
+        assert_eq!(seen[slot], Some(key), "the test saw the wrong key");
         if keep[slot] {
-            assert_eq!(t.get(name), before.get(name));
+            assert_eq!(t.get(key), before.get(key));
         } else {
-            assert!(t.get(name).is_none(), "a refused entry still resolves");
+            assert!(t.get(key).is_none(), "a refused entry still resolves");
             assert_eq!(t.generations[slot], before.generations[slot] + 1);
         }
     }

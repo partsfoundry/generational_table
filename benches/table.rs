@@ -9,7 +9,7 @@
 //!
 //! - insert and remove one entry in an empty table, at N of 16 and 4,096: the cycle a slot repeats
 //!   until it retires, so it sets how fast a slot can retire;
-//! - `get` of a live name in a full table of 4,096;
+//! - `get` of a live key in a full table of 4,096;
 //! - insert into a table of 16 or 4,096 whose only free slot is the last, then remove that entry
 //!   again: the first-fit scan at its longest.
 //!
@@ -20,7 +20,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use generational_table::{EntryName, Table};
+use generational_table::{Key, Table};
 
 const RUNS: usize = 7;
 
@@ -42,8 +42,8 @@ fn nanoseconds_per_operation(operations: u32, mut step: impl FnMut()) -> f64 {
 trait Layout<const N: usize>: Sized {
     fn empty() -> Box<Self>;
     fn insert(&mut self, value: u64) -> Option<u64>;
-    fn get(&self, name: u64) -> Option<&u64>;
-    fn remove(&mut self, name: u64) -> Option<u64>;
+    fn get(&self, key: u64) -> Option<&u64>;
+    fn remove(&mut self, key: u64) -> Option<u64>;
 }
 
 impl<const N: usize> Layout<N> for Table<u64, N> {
@@ -51,19 +51,19 @@ impl<const N: usize> Layout<N> for Table<u64, N> {
         Box::new(Table::new())
     }
     fn insert(&mut self, value: u64) -> Option<u64> {
-        Table::insert(self, value).ok().map(EntryName::to_bits)
+        Table::insert(self, value).ok().map(Key::to_bits)
     }
-    fn get(&self, name: u64) -> Option<&u64> {
-        Table::get(self, EntryName::from_bits(name))
+    fn get(&self, key: u64) -> Option<&u64> {
+        Table::get(self, Key::from_bits(key))
     }
-    fn remove(&mut self, name: u64) -> Option<u64> {
-        Table::remove(self, EntryName::from_bits(name))
+    fn remove(&mut self, key: u64) -> Option<u64> {
+        Table::remove(self, Key::from_bits(key))
     }
 }
 
 /// The alternative layout: each slot's generation beside its entry, in one array. It keeps the
-/// crate's bookkeeping (the live count, the walk bound and the scan cursor) and names exactly as
-/// the crate names, so only the layout differs.
+/// crate's bookkeeping (the live count, the walk bound and the scan cursor) and mints keys exactly
+/// as the crate does, so only the layout differs.
 struct Interleaved<const N: usize> {
     slots: [(u32, Option<u64>); N],
     live: usize,
@@ -100,17 +100,17 @@ impl<const N: usize> Layout<N> for Interleaved<N> {
         }
         Some((u64::from(entry.0) << 32) | slot as u64)
     }
-    fn get(&self, name: u64) -> Option<&u64> {
-        let slot = usize::try_from(name as u32).ok()?;
+    fn get(&self, key: u64) -> Option<&u64> {
+        let slot = usize::try_from(key as u32).ok()?;
         let (generation, entry) = self.slots.get(slot)?;
-        if *generation != (name >> 32) as u32 {
+        if *generation != (key >> 32) as u32 {
             return None;
         }
         entry.as_ref()
     }
-    fn remove(&mut self, name: u64) -> Option<u64> {
-        self.get(name)?;
-        let slot = name as u32 as usize;
+    fn remove(&mut self, key: u64) -> Option<u64> {
+        self.get(key)?;
+        let slot = key as u32 as usize;
         let entry = &mut self.slots[slot];
         let value = entry.1.take();
         entry.0 = entry.0.saturating_add(1);
@@ -133,19 +133,19 @@ impl<const N: usize> Layout<N> for Interleaved<N> {
 fn insert_and_remove<L: Layout<N>, const N: usize>() -> f64 {
     let mut table = L::empty();
     nanoseconds_per_operation(10_000_000, || {
-        let name = table.insert(black_box(7)).unwrap();
-        black_box(table.remove(black_box(name)));
+        let key = table.insert(black_box(7)).unwrap();
+        black_box(table.remove(black_box(key)));
     })
 }
 
 fn lookup_in_a_full_table<L: Layout<N>, const N: usize>() -> f64 {
     let mut table = L::empty();
-    let names: Vec<u64> = (0..N as u64).map(|i| table.insert(i).unwrap()).collect();
+    let keys: Vec<u64> = (0..N as u64).map(|i| table.insert(i).unwrap()).collect();
     let mut i = 0;
     nanoseconds_per_operation(10_000_000, || {
         // A stride coprime with the power-of-two N, so successive lookups land far apart.
         i = (i + 2_741) % N;
-        black_box(table.get(black_box(names[i])));
+        black_box(table.get(black_box(keys[i])));
     })
 }
 
@@ -155,8 +155,8 @@ fn insert_into_a_nearly_full_table<L: Layout<N>, const N: usize>() -> f64 {
         table.insert(i).unwrap();
     }
     nanoseconds_per_operation(200_000, || {
-        let name = table.insert(black_box(7)).unwrap();
-        black_box(table.remove(black_box(name)));
+        let key = table.insert(black_box(7)).unwrap();
+        black_box(table.remove(black_box(key)));
     })
 }
 
