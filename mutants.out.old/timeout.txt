@@ -1,2 +1,0 @@
-src/iter.rs:579:24: replace += with *= in <impl Iterator for Drain<'_, T, N>>::next
-src/iter.rs:645:24: replace += with *= in <impl Iterator for ExtractIf<'_, T, N, F>>::next
