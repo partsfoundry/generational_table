@@ -10,7 +10,7 @@
 
 #![no_main]
 
-use generational_table::{Key, GetDisjointMutError, Table};
+use generational_table::{GetDisjointMutError, Key, Table};
 use libfuzzer_sys::fuzz_target;
 
 /// Few slots, so the table fills, empties and reuses slots within a short input.
@@ -165,9 +165,7 @@ fuzz_target!(|data: &[u8]| {
         keys.dedup();
         assert_eq!(keys.len(), walked.len(), "two live entries share a key");
         for (bits, value) in &modeled_live {
-            let entry = table
-                .get(Key::from_bits(*bits))
-                .expect("live key lost");
+            let entry = table.get(Key::from_bits(*bits)).expect("live key lost");
             assert_eq!((entry.0, entry.1), (*bits, *value));
         }
         for (bits, v) in &minted {
