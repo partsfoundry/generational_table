@@ -1,0 +1,21 @@
+--- src/iter.rs
++++ replace += with *= in <impl Iterator for ExtractIf<'_, T, N, F>>::next
+@@ -637,17 +637,17 @@
+ where
+     F: FnMut(Key<T>, &mut T) -> bool,
+ {
+     type Item = (Key<T>, T);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+         while self.front < self.table.top {
+             let slot = self.front;
+-            self.front += 1;
++            self.front *= /* ~ changed by cargo-mutants ~ */ 1;
+             let key = Key::new(slot, self.table.generations[slot]);
+             let Some(value) = self.table.slots[slot].as_mut() else {
+                 continue;
+             };
+             if (self.predicate)(key, value) {
+                 if let Some(value) = self.table.remove(key) {
+                     return Some((key, value));
+                 }

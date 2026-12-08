@@ -1,0 +1,21 @@
+--- src/iter.rs
++++ replace < with == in <impl Iterator for Drain<'_, T, N>>::next
+@@ -569,17 +569,17 @@
+         Self { table, front: 0 }
+     }
+ }
+ 
+ impl<T, const N: usize> Iterator for Drain<'_, T, N> {
+     type Item = (Key<T>, T);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        while self.front < self.table.top {
++        while self.front == /* ~ changed by cargo-mutants ~ */ self.table.top {
+             let slot = self.front;
+             self.front += 1;
+             let key = Key::new(slot, self.table.generations[slot]);
+             if let Some(value) = self.table.remove(key) {
+                 return Some((key, value));
+             }
+         }
+         None

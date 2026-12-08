@@ -1,0 +1,29 @@
+--- src/iter.rs
++++ replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with None
+@@ -569,25 +569,17 @@
+         Self { table, front: 0 }
+     }
+ }
+ 
+ impl<T, const N: usize> Iterator for Drain<'_, T, N> {
+     type Item = (Key<T>, T);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        while self.front < self.table.top {
+-            let slot = self.front;
+-            self.front += 1;
+-            let key = Key::new(slot, self.table.generations[slot]);
+-            if let Some(value) = self.table.remove(key) {
+-                return Some((key, value));
+-            }
+-        }
+-        None
++        None /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     fn size_hint(&self) -> (usize, Option<usize>) {
+         (self.table.live, Some(self.table.live))
+     }
+ }
+ 
+ impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}

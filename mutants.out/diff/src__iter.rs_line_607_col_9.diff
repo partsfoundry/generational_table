@@ -1,0 +1,23 @@
+--- src/iter.rs
++++ replace <impl fmt::Debug for Drain<'_, T, N>>::fmt -> fmt::Result with Ok(Default::default())
+@@ -599,19 +599,17 @@
+     fn drop(&mut self) {
+         self.table.clear();
+     }
+ }
+ 
+ /// Prints how many entries the walk has left.
+ impl<T, const N: usize> fmt::Debug for Drain<'_, T, N> {
+     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+-        f.debug_struct("Drain")
+-            .field("remaining", &self.table.live)
+-            .finish()
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ /// The live entries a test accepts, removed as the walk goes: what [`Table::extract_if`] returns.
+ /// The walk shows the test each live entry once, in slot order, with its key, and removes and
+ /// yields each entry the test accepts as [`Table::remove`] removes it. An entry the walk has not
+ /// reached when it is dropped stays in the table, and so does every entry the test refused. The
+ /// test runs only as the walk advances.

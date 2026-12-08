@@ -1,0 +1,21 @@
+--- src/lib.rs
++++ replace Table<T, N>::drain -> Drain<'_, T, N> with Default::default()
+@@ -790,17 +790,17 @@
+     ///
+     /// // Dropping the walk early removes the rest.
+     /// let c = t.insert(4).unwrap();
+     /// t.drain().next();
+     /// assert!(t.is_empty());
+     /// assert_eq!(t.get(c), None);
+     /// ```
+     pub fn drain(&mut self) -> Drain<'_, T, N> {
+-        Drain::new(self)
++        Default::default() /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// Remove and yield each entry `predicate` accepts: `predicate` sees each live entry once, in
+     /// slot order, with its key, and may change the entry. This is
+     /// [`HashMap::extract_if`](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.extract_if)
+     /// for a table. Each accepted entry leaves as [`remove`](Self::remove) removes it, so its key
+     /// resolves to `None` from the moment the walk yields it, and a refused entry stays under its
+     /// key. The cost is what the table holds, not `N`.

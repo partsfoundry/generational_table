@@ -1,6 +1,6 @@
 [package]
 name = "generational_table"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.85"
 description = "A fixed-capacity, allocation-free generational table (a slotmap) with Kani-proven stale-key safety"

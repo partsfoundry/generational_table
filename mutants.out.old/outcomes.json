@@ -1,0 +1,2009 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.909193202,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.106857566,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/lib.rs:798:9: replace Table<T, N>::drain -> Drain<'_, T, N> with Default::default()",
+          "package": "generational_table",
+          "file": "src/lib.rs",
+          "function": {
+            "function_name": "Table<T, N>::drain",
+            "return_type": "-> Drain<'_, T, N>",
+            "span": {
+              "start": {
+                "line": 766,
+                "column": 5
+              },
+              "end": {
+                "line": 799,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 798,
+              "column": 9
+            },
+            "end": {
+              "line": 798,
+              "column": 25
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__lib.rs_line_798_col_9.log",
+      "diff_path": "diff/src__lib.rs_line_798_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.303782585,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/lib.rs:832:9: replace Table<T, N>::extract_if -> ExtractIf<'_, T, N, F> with Default::default()",
+          "package": "generational_table",
+          "file": "src/lib.rs",
+          "function": {
+            "function_name": "Table<T, N>::extract_if",
+            "return_type": "-> ExtractIf<'_, T, N, F>",
+            "span": {
+              "start": {
+                "line": 801,
+                "column": 5
+              },
+              "end": {
+                "line": 833,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 832,
+              "column": 9
+            },
+            "end": {
+              "line": 832,
+              "column": 40
+            }
+          },
+          "replacement": "Default::default()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__lib.rs_line_832_col_9.log",
+      "diff_path": "diff/src__lib.rs_line_832_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.354559101,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:577:9: replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with Some(Default::default())",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 577,
+              "column": 9
+            },
+            "end": {
+              "line": 585,
+              "column": 13
+            }
+          },
+          "replacement": "Some(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__iter.rs_line_577_col_9_001.log",
+      "diff_path": "diff/src__iter.rs_line_577_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.904927496,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:577:26: replace < with > in <impl Iterator for Drain<'_, T, N>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 577,
+              "column": 26
+            },
+            "end": {
+              "line": 577,
+              "column": 27
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_577_col_26_001.log",
+      "diff_path": "diff/src__iter.rs_line_577_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.604805015,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052272167,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:577:9: replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with None",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 577,
+              "column": 9
+            },
+            "end": {
+              "line": 585,
+              "column": 13
+            }
+          },
+          "replacement": "None",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_577_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_577_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.007766327,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052692789,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:577:26: replace < with == in <impl Iterator for Drain<'_, T, N>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 577,
+              "column": 26
+            },
+            "end": {
+              "line": 577,
+              "column": 27
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_577_col_26.log",
+      "diff_path": "diff/src__iter.rs_line_577_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.459075465,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.053885531,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:579:24: replace += with -= in <impl Iterator for Drain<'_, T, N>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 579,
+              "column": 24
+            },
+            "end": {
+              "line": 579,
+              "column": 26
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_579_col_24.log",
+      "diff_path": "diff/src__iter.rs_line_579_col_24.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.604745984,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.407177364,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, None)",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(0, None)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.65393441,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052879579,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(0))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(0, Some(0))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9_001.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.65451578,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052469711,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(1))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(0, Some(1))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9_002.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.654826354,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052449268,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, None)",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(1, None)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9_003.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9_003.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.70426616,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052832819,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:577:26: replace < with <= in <impl Iterator for Drain<'_, T, N>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 577,
+              "column": 26
+            },
+            "end": {
+              "line": 577,
+              "column": 27
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/src__iter.rs_line_577_col_26_002.log",
+      "diff_path": "diff/src__iter.rs_line_577_col_26_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 2.409119884,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.156236156,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(0))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(1, Some(0))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9_004.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9_004.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.654359092,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.052845927,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(1))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 588,
+                "column": 5
+              },
+              "end": {
+                "line": 590,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 589,
+              "column": 9
+            },
+            "end": {
+              "line": 589,
+              "column": 49
+            }
+          },
+          "replacement": "(1, Some(1))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_589_col_9_005.log",
+      "diff_path": "diff/src__iter.rs_line_589_col_9_005.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.755810942,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102687871,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:607:9: replace <impl fmt::Debug for Drain<'_, T, N>>::fmt -> fmt::Result with Ok(Default::default())",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl fmt::Debug for Drain<'_, T, N>>::fmt",
+            "return_type": "-> fmt::Result",
+            "span": {
+              "start": {
+                "line": 606,
+                "column": 5
+              },
+              "end": {
+                "line": 610,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 607,
+              "column": 9
+            },
+            "end": {
+              "line": 609,
+              "column": 22
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_607_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_607_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.85563831,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102991548,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 643,
+              "column": 9
+            },
+            "end": {
+              "line": 656,
+              "column": 13
+            }
+          },
+          "replacement": "Some(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "Unviable",
+      "log_path": "log/src__iter.rs_line_643_col_9_001.log",
+      "diff_path": "diff/src__iter.rs_line_643_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.555432371,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with None",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 643,
+              "column": 9
+            },
+            "end": {
+              "line": 656,
+              "column": 13
+            }
+          },
+          "replacement": "None",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_643_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_643_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.110846625,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.152758568,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:600:9: replace <impl Drop for Drain<'_, T, N>>::drop with ()",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Drop for Drain<'_, T, N>>::drop",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 599,
+                "column": 5
+              },
+              "end": {
+                "line": 601,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 600,
+              "column": 9
+            },
+            "end": {
+              "line": 600,
+              "column": 28
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_600_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_600_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.158291771,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 1.4575132339999999,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:643:26: replace < with == in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 643,
+              "column": 26
+            },
+            "end": {
+              "line": 643,
+              "column": 27
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_643_col_26.log",
+      "diff_path": "diff/src__iter.rs_line_643_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.105405313,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.566304143,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:643:26: replace < with > in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 643,
+              "column": 26
+            },
+            "end": {
+              "line": 643,
+              "column": 27
+            }
+          },
+          "replacement": ">",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_643_col_26_001.log",
+      "diff_path": "diff/src__iter.rs_line_643_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.9136302889999999,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102764748,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:643:26: replace < with <= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 643,
+              "column": 26
+            },
+            "end": {
+              "line": 643,
+              "column": 27
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_643_col_26_002.log",
+      "diff_path": "diff/src__iter.rs_line_643_col_26_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 1.5081820540000002,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102979777,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:645:24: replace += with -= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 645,
+              "column": 24
+            },
+            "end": {
+              "line": 645,
+              "column": 26
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_645_col_24.log",
+      "diff_path": "diff/src__iter.rs_line_645_col_24.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.859393955,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.103787875,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, None)",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(0, None)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.755337844,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102674972,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(0))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(0, Some(0))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9_001.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.760960691,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.10405484,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(1))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(0, Some(1))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9_002.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9_002.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.604937425,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.103473729,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, None)",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(1, None)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9_003.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9_003.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.604144831,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.103108296,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(0))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(1, Some(0))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9_004.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9_004.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.655203841,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.053697357,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(1))",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+            "return_type": "-> (usize, Option<usize>)",
+            "span": {
+              "start": {
+                "line": 659,
+                "column": 5
+              },
+              "end": {
+                "line": 662,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 661,
+              "column": 9
+            },
+            "end": {
+              "line": 661,
+              "column": 35
+            }
+          },
+          "replacement": "(1, Some(1))",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_661_col_9_005.log",
+      "diff_path": "diff/src__iter.rs_line_661_col_9_005.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.654651167,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102904426,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:672:9: replace <impl fmt::Debug for ExtractIf<'_, T, N, F>>::fmt -> fmt::Result with Ok(Default::default())",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl fmt::Debug for ExtractIf<'_, T, N, F>>::fmt",
+            "return_type": "-> fmt::Result",
+            "span": {
+              "start": {
+                "line": 671,
+                "column": 5
+              },
+              "end": {
+                "line": 673,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 672,
+              "column": 9
+            },
+            "end": {
+              "line": 672,
+              "column": 60
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/src__iter.rs_line_672_col_9.log",
+      "diff_path": "diff/src__iter.rs_line_672_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.604208088,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.102901165,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:579:24: replace += with *= in <impl Iterator for Drain<'_, T, N>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 576,
+                "column": 5
+              },
+              "end": {
+                "line": 586,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 579,
+              "column": 24
+            },
+            "end": {
+              "line": 579,
+              "column": 26
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/src__iter.rs_line_579_col_24_001.log",
+      "diff_path": "diff/src__iter.rs_line_579_col_24_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.90501251,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 20.036732827,
+          "process_status": "Timeout",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "src/iter.rs:645:24: replace += with *= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+          "package": "generational_table",
+          "file": "src/iter.rs",
+          "function": {
+            "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+            "return_type": "-> Option<Self::Item>",
+            "span": {
+              "start": {
+                "line": 642,
+                "column": 5
+              },
+              "end": {
+                "line": 657,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 645,
+              "column": 24
+            },
+            "end": {
+              "line": 645,
+              "column": 26
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/src__iter.rs_line_645_col_24_001.log",
+      "diff_path": "diff/src__iter.rs_line_645_col_24_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 0.655909216,
+          "process_status": "Success",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 20.011456284,
+          "process_status": "Timeout",
+          "argv": [
+            "/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+            "test",
+            "--verbose",
+            "--package=generational_table@0.2.1"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 31,
+  "missed": 1,
+  "caught": 24,
+  "timeout": 2,
+  "unviable": 4,
+  "success": 0,
+  "start_time": "2026-12-08T04:15:27.59927356Z",
+  "end_time": "2026-12-08T04:16:00.604410445Z",
+  "cargo_mutants_version": "27.1.0"
+}

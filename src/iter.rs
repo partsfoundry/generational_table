@@ -553,6 +553,126 @@ impl<T, const N: usize> IntoIterator for Table<T, N> {
     }
 }
 
+/// Every live entry of a table with its key, removed as the walk goes: what [`Table::drain`]
+/// returns. Each entry leaves the table as [`Table::remove`] removes it, so its key resolves to
+/// `None` from the moment the walk yields it. Dropping the walk before it ends removes every entry
+/// it has not reached, as [`Table::clear`] does, so the table is empty once the walk is gone. The
+/// walk knows how many entries it has left.
+pub struct Drain<'a, T, const N: usize> {
+    table: &'a mut Table<T, N>,
+    /// The slot index the walk reads next. Every slot below it is already free.
+    front: usize,
+}
+
+impl<'a, T, const N: usize> Drain<'a, T, N> {
+    pub(crate) fn new(table: &'a mut Table<T, N>) -> Self {
+        Self { table, front: 0 }
+    }
+}
+
+impl<T, const N: usize> Iterator for Drain<'_, T, N> {
+    type Item = (Key<T>, T);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.front < self.table.top {
+            let slot = self.front;
+            self.front += 1;
+            let key = Key::new(slot, self.table.generations[slot]);
+            if let Some(value) = self.table.remove(key) {
+                return Some((key, value));
+            }
+        }
+        None
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.table.live, Some(self.table.live))
+    }
+}
+
+impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}
+
+impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}
+
+/// Removes every entry the walk has not reached, as [`Table::clear`] does.
+impl<T, const N: usize> Drop for Drain<'_, T, N> {
+    fn drop(&mut self) {
+        self.table.clear();
+    }
+}
+
+/// Prints how many entries the walk has left.
+impl<T, const N: usize> fmt::Debug for Drain<'_, T, N> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Drain")
+            .field("remaining", &self.table.live)
+            .finish()
+    }
+}
+
+/// The live entries a test accepts, removed as the walk goes: what [`Table::extract_if`] returns.
+/// The walk shows the test each live entry once, in slot order, with its key, and removes and
+/// yields each entry the test accepts as [`Table::remove`] removes it. An entry the walk has not
+/// reached when it is dropped stays in the table, and so does every entry the test refused. The
+/// test runs only as the walk advances.
+#[must_use = "iterators are lazy and do nothing unless consumed; use `retain` to remove and discard entries"]
+pub struct ExtractIf<'a, T, const N: usize, F> {
+    table: &'a mut Table<T, N>,
+    predicate: F,
+    /// The slot index the walk reads next.
+    front: usize,
+}
+
+impl<'a, T, const N: usize, F> ExtractIf<'a, T, N, F> {
+    pub(crate) fn new(table: &'a mut Table<T, N>, predicate: F) -> Self {
+        Self {
+            table,
+            predicate,
+            front: 0,
+        }
+    }
+}
+
+impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>
+where
+    F: FnMut(Key<T>, &mut T) -> bool,
+{
+    type Item = (Key<T>, T);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        while self.front < self.table.top {
+            let slot = self.front;
+            self.front += 1;
+            let key = Key::new(slot, self.table.generations[slot]);
+            let Some(value) = self.table.slots[slot].as_mut() else {
+                continue;
+            };
+            if (self.predicate)(key, value) {
+                if let Some(value) = self.table.remove(key) {
+                    return Some((key, value));
+                }
+            }
+        }
+        None
+    }
+
+    /// At most every live entry is left: the test may refuse any of them.
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (0, Some(self.table.live))
+    }
+}
+
+impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where
+    F: FnMut(Key<T>, &mut T) -> bool
+{
+}
+
+impl<T, const N: usize, F> fmt::Debug for ExtractIf<'_, T, N, F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ExtractIf").finish_non_exhaustive()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::{Iter, Key, Table};

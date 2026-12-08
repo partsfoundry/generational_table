@@ -1,0 +1,98 @@
+
+*** src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())
+
+*** mutation diff:
+--- src/iter.rs
++++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())
+@@ -635,30 +635,17 @@
+ 
+ impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>
+ where
+     F: FnMut(Key<T>, &mut T) -> bool,
+ {
+     type Item = (Key<T>, T);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        while self.front < self.table.top {
+-            let slot = self.front;
+-            self.front += 1;
+-            let key = Key::new(slot, self.table.generations[slot]);
+-            let Some(value) = self.table.slots[slot].as_mut() else {
+-                continue;
+-            };
+-            if (self.predicate)(key, value) {
+-                if let Some(value) = self.table.remove(key) {
+-                    return Some((key, value));
+-                }
+-            }
+-        }
+-        None
++        Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ 
+     /// At most every live entry is left: the test may refuse any of them.
+     fn size_hint(&self) -> (usize, Option<usize>) {
+         (0, Some(self.table.live))
+     }
+ }
+ 
+
+
+*** /home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo test --no-run --verbose --package=generational_table@0.2.1
+       Dirty generational_table v0.2.1 (/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp): the file `src/iter.rs` has changed (1796703376.772168712s, 1s after last build at 1796703375.941956430s)
+   Compiling generational_table v0.2.1 (/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp)
+     Running `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=41c3fbf5835c2a44 -C extra-filename=-e0882bcaac65c975 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/build/generational_table/e0882bcaac65c975/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/incremental --force-warn=unused_crate_dependencies`
+     Running `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=2a348f19ef5cb06c -C extra-filename=-59ab9c065cac1296 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/build/generational_table/59ab9c065cac1296/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/incremental --force-warn=unused_crate_dependencies`
+error[E0277]: the trait bound `Key<T>: Default` is not satisfied
+   --> src/iter.rs:643:14
+    |
+643 |         Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+    |              ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `Key<T>`
+    |
+    = help: the following other types implement trait `Default`:
+              (T₁, T₂, …, Tₙ) up to tuples of arity 12
+            and 5 others
+    = note: required for `(Key<T>, T)` to implement `Default`
+help: consider annotating `Key<T>` with `#[derive(Default)]`
+   --> src/lib.rs:100:1
+    |
+100 + #[derive(Default)]
+101 | pub struct Key<T> {
+    |
+
+error[E0277]: the trait bound `T: Default` is not satisfied
+   --> src/iter.rs:643:14
+    |
+643 |         Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+    |              ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `T`
+    |
+    = note: required for `(Key<T>, T)` to implement `Default`
+help: consider further restricting type parameter `T` with trait `Default`
+    |
+638 |     F: FnMut(Key<T>, &mut T) -> bool, T: core::default::Default
+    |                                       +++++++++++++++++++++++++
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `generational_table` (lib) due to 2 previous errors
+
+Caused by:
+  process didn't exit successfully: `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=2a348f19ef5cb06c -C extra-filename=-59ab9c065cac1296 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/build/generational_table/59ab9c065cac1296/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/incremental --force-warn=unused_crate_dependencies` (exit status: 1)
+warning: build failed, waiting for other jobs to finish...
+error[E0277]: the trait bound `T: Default` is not satisfied
+   --> src/iter.rs:643:14
+    |
+643 |         Some(Default::default()) /* ~ changed by cargo-mutants ~ */
+    |              ^^^^^^^^^^^^^^^^^^ the trait `Default` is not implemented for `T`
+    |
+    = note: required for `(Key<T>, T)` to implement `Default`
+help: consider further restricting type parameter `T` with trait `Default`
+    |
+638 |     F: FnMut(Key<T>, &mut T) -> bool, T: std::default::Default
+    |                                       ++++++++++++++++++++++++
+
+error: could not compile `generational_table` (lib test) due to 2 previous errors
+
+Caused by:
+  process didn't exit successfully: `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=41c3fbf5835c2a44 -C extra-filename=-e0882bcaac65c975 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/build/generational_table/e0882bcaac65c975/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-1dih4k.tmp/target/debug/incremental --force-warn=unused_crate_dependencies` (exit status: 1)
+
+*** result: Failure(101)

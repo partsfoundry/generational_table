@@ -1,0 +1,4 @@
+src/lib.rs:798:9: replace Table<T, N>::drain -> Drain<'_, T, N> with Default::default()
+src/lib.rs:832:9: replace Table<T, N>::extract_if -> ExtractIf<'_, T, N, F> with Default::default()
+src/iter.rs:577:9: replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with Some(Default::default())
+src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())

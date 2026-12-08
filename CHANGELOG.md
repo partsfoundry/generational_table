@@ -3,6 +3,16 @@
 Dates are UTC. One line per release, what changed and why, so a reader of the diff has the
 sentence beside it.
 
+## 0.2.1 (2026-12-08)
+
+- Added: `Table::drain` and `Table::extract_if`, with the standard library's names and meanings
+  (`HashMap::drain` and `HashMap::extract_if`). `drain` removes every entry and yields each with its
+  key; dropping it early removes the entries it did not reach, as `clear` does. `extract_if` removes
+  and yields each entry its test accepts; dropping it early leaves the entries it did not reach in
+  the table. Every key removed through either resolves to `None` from then on, and each slot's
+  generation goes up as `remove` raises it. The new types `Drain` and `ExtractIf` are exported, and
+  two Kani harnesses, each with a falsification patch, prove the behavior. Nothing existing changed.
+
 ## 0.2.0 (2026-12-07)
 
 - Breaking: the handle is a key, as in slotmap and the standard library, and no longer a name. The crate

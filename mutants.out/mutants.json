@@ -1,0 +1,994 @@
+[
+  {
+    "diff": "--- src/lib.rs\n+++ replace Table<T, N>::drain -> Drain<'_, T, N> with Default::default()\n@@ -790,17 +790,17 @@\n     ///\n     /// // Dropping the walk early removes the rest.\n     /// let c = t.insert(4).unwrap();\n     /// t.drain().next();\n     /// assert!(t.is_empty());\n     /// assert_eq!(t.get(c), None);\n     /// ```\n     pub fn drain(&mut self) -> Drain<'_, T, N> {\n-        Drain::new(self)\n+        Default::default() /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// Remove and yield each entry `predicate` accepts: `predicate` sees each live entry once, in\n     /// slot order, with its key, and may change the entry. This is\n     /// [`HashMap::extract_if`](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.extract_if)\n     /// for a table. Each accepted entry leaves as [`remove`](Self::remove) removes it, so its key\n     /// resolves to `None` from the moment the walk yields it, and a refused entry stays under its\n     /// key. The cost is what the table holds, not `N`.\n",
+    "file": "src/lib.rs",
+    "function": {
+      "function_name": "Table<T, N>::drain",
+      "return_type": "-> Drain<'_, T, N>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 799
+        },
+        "start": {
+          "column": 5,
+          "line": 766
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/lib.rs:798:9: replace Table<T, N>::drain -> Drain<'_, T, N> with Default::default()",
+    "package": "generational_table",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 25,
+        "line": 798
+      },
+      "start": {
+        "column": 9,
+        "line": 798
+      }
+    }
+  },
+  {
+    "diff": "--- src/lib.rs\n+++ replace Table<T, N>::extract_if -> ExtractIf<'_, T, N, F> with Default::default()\n@@ -824,17 +824,17 @@\n     /// let first = t.extract_if(|_, _| true).next();\n     /// assert_eq!(first, Some((keys[0], 1)));\n     /// assert_eq!(t.len(), 2);\n     /// ```\n     pub fn extract_if<F>(&mut self, predicate: F) -> ExtractIf<'_, T, N, F>\n     where\n         F: FnMut(Key<T>, &mut T) -> bool,\n     {\n-        ExtractIf::new(self, predicate)\n+        Default::default() /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// The number of slots, `N`, live, free and retired alike: for code generic over the table's\n     /// size. It is not how many entries fit once a slot retires. A table holds at most this many entries, and fewer once a slot retires.\n     ///\n     /// ```\n     /// use generational_table::Table;\n     ///\n",
+    "file": "src/lib.rs",
+    "function": {
+      "function_name": "Table<T, N>::extract_if",
+      "return_type": "-> ExtractIf<'_, T, N, F>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 833
+        },
+        "start": {
+          "column": 5,
+          "line": 801
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/lib.rs:832:9: replace Table<T, N>::extract_if -> ExtractIf<'_, T, N, F> with Default::default()",
+    "package": "generational_table",
+    "replacement": "Default::default()",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 832
+      },
+      "start": {
+        "column": 9,
+        "line": 832
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with None\n@@ -569,25 +569,17 @@\n         Self { table, front: 0 }\n     }\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n-            let slot = self.front;\n-            self.front += 1;\n-            let key = Key::new(slot, self.table.generations[slot]);\n-            if let Some(value) = self.table.remove(key) {\n-                return Some((key, value));\n-            }\n-        }\n-        None\n+        None /* ~ changed by cargo-mutants ~ */\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n         (self.table.live, Some(self.table.live))\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:577:9: replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with None",
+    "package": "generational_table",
+    "replacement": "None",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 585
+      },
+      "start": {
+        "column": 9,
+        "line": 577
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with Some(Default::default())\n@@ -569,25 +569,17 @@\n         Self { table, front: 0 }\n     }\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n-            let slot = self.front;\n-            self.front += 1;\n-            let key = Key::new(slot, self.table.generations[slot]);\n-            if let Some(value) = self.table.remove(key) {\n-                return Some((key, value));\n-            }\n-        }\n-        None\n+        Some(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n         (self.table.live, Some(self.table.live))\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:577:9: replace <impl Iterator for Drain<'_, T, N>>::next -> Option<Self::Item> with Some(Default::default())",
+    "package": "generational_table",
+    "replacement": "Some(Default::default())",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 585
+      },
+      "start": {
+        "column": 9,
+        "line": 577
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with == in <impl Iterator for Drain<'_, T, N>>::next\n@@ -569,17 +569,17 @@\n         Self { table, front: 0 }\n     }\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front == /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:577:26: replace < with == in <impl Iterator for Drain<'_, T, N>>::next",
+    "package": "generational_table",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 577
+      },
+      "start": {
+        "column": 26,
+        "line": 577
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with > in <impl Iterator for Drain<'_, T, N>>::next\n@@ -569,17 +569,17 @@\n         Self { table, front: 0 }\n     }\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front > /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:577:26: replace < with > in <impl Iterator for Drain<'_, T, N>>::next",
+    "package": "generational_table",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 577
+      },
+      "start": {
+        "column": 26,
+        "line": 577
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with <= in <impl Iterator for Drain<'_, T, N>>::next\n@@ -569,17 +569,17 @@\n         Self { table, front: 0 }\n     }\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front <= /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:577:26: replace < with <= in <impl Iterator for Drain<'_, T, N>>::next",
+    "package": "generational_table",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 577
+      },
+      "start": {
+        "column": 26,
+        "line": 577
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace += with -= in <impl Iterator for Drain<'_, T, N>>::next\n@@ -571,17 +571,17 @@\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n         while self.front < self.table.top {\n             let slot = self.front;\n-            self.front += 1;\n+            self.front -= /* ~ changed by cargo-mutants ~ */ 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:579:24: replace += with -= in <impl Iterator for Drain<'_, T, N>>::next",
+    "package": "generational_table",
+    "replacement": "-=",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 579
+      },
+      "start": {
+        "column": 24,
+        "line": 579
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace += with *= in <impl Iterator for Drain<'_, T, N>>::next\n@@ -571,17 +571,17 @@\n }\n \n impl<T, const N: usize> Iterator for Drain<'_, T, N> {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n         while self.front < self.table.top {\n             let slot = self.front;\n-            self.front += 1;\n+            self.front *= /* ~ changed by cargo-mutants ~ */ 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 586
+        },
+        "start": {
+          "column": 5,
+          "line": 576
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:579:24: replace += with *= in <impl Iterator for Drain<'_, T, N>>::next",
+    "package": "generational_table",
+    "replacement": "*=",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 579
+      },
+      "start": {
+        "column": 24,
+        "line": 579
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, None)\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (0, None) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, None)",
+    "package": "generational_table",
+    "replacement": "(0, None)",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(0))\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (0, Some(0)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(0))",
+    "package": "generational_table",
+    "replacement": "(0, Some(0))",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(1))\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (0, Some(1)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (0, Some(1))",
+    "package": "generational_table",
+    "replacement": "(0, Some(1))",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, None)\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (1, None) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, None)",
+    "package": "generational_table",
+    "replacement": "(1, None)",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(0))\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (1, Some(0)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(0))",
+    "package": "generational_table",
+    "replacement": "(1, Some(0))",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(1))\n@@ -581,17 +581,17 @@\n             if let Some(value) = self.table.remove(key) {\n                 return Some((key, value));\n             }\n         }\n         None\n     }\n \n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (self.table.live, Some(self.table.live))\n+        (1, Some(1)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for Drain<'_, T, N>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 590
+        },
+        "start": {
+          "column": 5,
+          "line": 588
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:589:9: replace <impl Iterator for Drain<'_, T, N>>::size_hint -> (usize, Option<usize>) with (1, Some(1))",
+    "package": "generational_table",
+    "replacement": "(1, Some(1))",
+    "span": {
+      "end": {
+        "column": 49,
+        "line": 589
+      },
+      "start": {
+        "column": 9,
+        "line": 589
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Drop for Drain<'_, T, N>>::drop with ()\n@@ -592,17 +592,17 @@\n \n impl<T, const N: usize> ExactSizeIterator for Drain<'_, T, N> {}\n \n impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}\n \n /// Removes every entry the walk has not reached, as [`Table::clear`] does.\n impl<T, const N: usize> Drop for Drain<'_, T, N> {\n     fn drop(&mut self) {\n-        self.table.clear();\n+        () /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// Prints how many entries the walk has left.\n impl<T, const N: usize> fmt::Debug for Drain<'_, T, N> {\n     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n         f.debug_struct(\"Drain\")\n             .field(\"remaining\", &self.table.live)\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Drop for Drain<'_, T, N>>::drop",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 601
+        },
+        "start": {
+          "column": 5,
+          "line": 599
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:600:9: replace <impl Drop for Drain<'_, T, N>>::drop with ()",
+    "package": "generational_table",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 28,
+        "line": 600
+      },
+      "start": {
+        "column": 9,
+        "line": 600
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl fmt::Debug for Drain<'_, T, N>>::fmt -> fmt::Result with Ok(Default::default())\n@@ -599,19 +599,17 @@\n     fn drop(&mut self) {\n         self.table.clear();\n     }\n }\n \n /// Prints how many entries the walk has left.\n impl<T, const N: usize> fmt::Debug for Drain<'_, T, N> {\n     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n-        f.debug_struct(\"Drain\")\n-            .field(\"remaining\", &self.table.live)\n-            .finish()\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n /// The live entries a test accepts, removed as the walk goes: what [`Table::extract_if`] returns.\n /// The walk shows the test each live entry once, in slot order, with its key, and removes and\n /// yields each entry the test accepts as [`Table::remove`] removes it. An entry the walk has not\n /// reached when it is dropped stays in the table, and so does every entry the test refused. The\n /// test runs only as the walk advances.\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl fmt::Debug for Drain<'_, T, N>>::fmt",
+      "return_type": "-> fmt::Result",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 610
+        },
+        "start": {
+          "column": 5,
+          "line": 606
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:607:9: replace <impl fmt::Debug for Drain<'_, T, N>>::fmt -> fmt::Result with Ok(Default::default())",
+    "package": "generational_table",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 609
+      },
+      "start": {
+        "column": 9,
+        "line": 607
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with None\n@@ -635,30 +635,17 @@\n \n impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n-            let slot = self.front;\n-            self.front += 1;\n-            let key = Key::new(slot, self.table.generations[slot]);\n-            let Some(value) = self.table.slots[slot].as_mut() else {\n-                continue;\n-            };\n-            if (self.predicate)(key, value) {\n-                if let Some(value) = self.table.remove(key) {\n-                    return Some((key, value));\n-                }\n-            }\n-        }\n-        None\n+        None /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n         (0, Some(self.table.live))\n     }\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with None",
+    "package": "generational_table",
+    "replacement": "None",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 656
+      },
+      "start": {
+        "column": 9,
+        "line": 643
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())\n@@ -635,30 +635,17 @@\n \n impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n-            let slot = self.front;\n-            self.front += 1;\n-            let key = Key::new(slot, self.table.generations[slot]);\n-            let Some(value) = self.table.slots[slot].as_mut() else {\n-                continue;\n-            };\n-            if (self.predicate)(key, value) {\n-                if let Some(value) = self.table.remove(key) {\n-                    return Some((key, value));\n-                }\n-            }\n-        }\n-        None\n+        Some(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n         (0, Some(self.table.live))\n     }\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:643:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::next -> Option<Self::Item> with Some(Default::default())",
+    "package": "generational_table",
+    "replacement": "Some(Default::default())",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 656
+      },
+      "start": {
+        "column": 9,
+        "line": 643
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with == in <impl Iterator for ExtractIf<'_, T, N, F>>::next\n@@ -635,17 +635,17 @@\n \n impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front == /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             let Some(value) = self.table.slots[slot].as_mut() else {\n                 continue;\n             };\n             if (self.predicate)(key, value) {\n                 if let Some(value) = self.table.remove(key) {\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:643:26: replace < with == in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+    "package": "generational_table",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 643
+      },
+      "start": {
+        "column": 26,
+        "line": 643
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with > in <impl Iterator for ExtractIf<'_, T, N, F>>::next\n@@ -635,17 +635,17 @@\n \n impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front > /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             let Some(value) = self.table.slots[slot].as_mut() else {\n                 continue;\n             };\n             if (self.predicate)(key, value) {\n                 if let Some(value) = self.table.remove(key) {\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:643:26: replace < with > in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+    "package": "generational_table",
+    "replacement": ">",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 643
+      },
+      "start": {
+        "column": 26,
+        "line": 643
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace < with <= in <impl Iterator for ExtractIf<'_, T, N, F>>::next\n@@ -635,17 +635,17 @@\n \n impl<T, const N: usize, F> Iterator for ExtractIf<'_, T, N, F>\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n-        while self.front < self.table.top {\n+        while self.front <= /* ~ changed by cargo-mutants ~ */ self.table.top {\n             let slot = self.front;\n             self.front += 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             let Some(value) = self.table.slots[slot].as_mut() else {\n                 continue;\n             };\n             if (self.predicate)(key, value) {\n                 if let Some(value) = self.table.remove(key) {\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:643:26: replace < with <= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+    "package": "generational_table",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 643
+      },
+      "start": {
+        "column": 26,
+        "line": 643
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace += with -= in <impl Iterator for ExtractIf<'_, T, N, F>>::next\n@@ -637,17 +637,17 @@\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n         while self.front < self.table.top {\n             let slot = self.front;\n-            self.front += 1;\n+            self.front -= /* ~ changed by cargo-mutants ~ */ 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             let Some(value) = self.table.slots[slot].as_mut() else {\n                 continue;\n             };\n             if (self.predicate)(key, value) {\n                 if let Some(value) = self.table.remove(key) {\n                     return Some((key, value));\n                 }\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:645:24: replace += with -= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+    "package": "generational_table",
+    "replacement": "-=",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 645
+      },
+      "start": {
+        "column": 24,
+        "line": 645
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace += with *= in <impl Iterator for ExtractIf<'_, T, N, F>>::next\n@@ -637,17 +637,17 @@\n where\n     F: FnMut(Key<T>, &mut T) -> bool,\n {\n     type Item = (Key<T>, T);\n \n     fn next(&mut self) -> Option<Self::Item> {\n         while self.front < self.table.top {\n             let slot = self.front;\n-            self.front += 1;\n+            self.front *= /* ~ changed by cargo-mutants ~ */ 1;\n             let key = Key::new(slot, self.table.generations[slot]);\n             let Some(value) = self.table.slots[slot].as_mut() else {\n                 continue;\n             };\n             if (self.predicate)(key, value) {\n                 if let Some(value) = self.table.remove(key) {\n                     return Some((key, value));\n                 }\n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::next",
+      "return_type": "-> Option<Self::Item>",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 657
+        },
+        "start": {
+          "column": 5,
+          "line": 642
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "src/iter.rs:645:24: replace += with *= in <impl Iterator for ExtractIf<'_, T, N, F>>::next",
+    "package": "generational_table",
+    "replacement": "*=",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 645
+      },
+      "start": {
+        "column": 24,
+        "line": 645
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, None)\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (0, None) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, None)",
+    "package": "generational_table",
+    "replacement": "(0, None)",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(0))\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (0, Some(0)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(0))",
+    "package": "generational_table",
+    "replacement": "(0, Some(0))",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(1))\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (0, Some(1)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (0, Some(1))",
+    "package": "generational_table",
+    "replacement": "(0, Some(1))",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, None)\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (1, None) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, None)",
+    "package": "generational_table",
+    "replacement": "(1, None)",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(0))\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (1, Some(0)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(0))",
+    "package": "generational_table",
+    "replacement": "(1, Some(0))",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(1))\n@@ -653,17 +653,17 @@\n                 }\n             }\n         }\n         None\n     }\n \n     /// At most every live entry is left: the test may refuse any of them.\n     fn size_hint(&self) -> (usize, Option<usize>) {\n-        (0, Some(self.table.live))\n+        (1, Some(1)) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl Iterator for ExtractIf<'_, T, N, F>>::size_hint",
+      "return_type": "-> (usize, Option<usize>)",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 662
+        },
+        "start": {
+          "column": 5,
+          "line": 659
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:661:9: replace <impl Iterator for ExtractIf<'_, T, N, F>>::size_hint -> (usize, Option<usize>) with (1, Some(1))",
+    "package": "generational_table",
+    "replacement": "(1, Some(1))",
+    "span": {
+      "end": {
+        "column": 35,
+        "line": 661
+      },
+      "start": {
+        "column": 9,
+        "line": 661
+      }
+    }
+  },
+  {
+    "diff": "--- src/iter.rs\n+++ replace <impl fmt::Debug for ExtractIf<'_, T, N, F>>::fmt -> fmt::Result with Ok(Default::default())\n@@ -664,17 +664,17 @@\n \n impl<T, const N: usize, F> FusedIterator for ExtractIf<'_, T, N, F> where\n     F: FnMut(Key<T>, &mut T) -> bool\n {\n }\n \n impl<T, const N: usize, F> fmt::Debug for ExtractIf<'_, T, N, F> {\n     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {\n-        f.debug_struct(\"ExtractIf\").finish_non_exhaustive()\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n #[cfg(test)]\n mod tests {\n     use crate::{Iter, Key, Table};\n     use std::rc::Rc;\n \n",
+    "file": "src/iter.rs",
+    "function": {
+      "function_name": "<impl fmt::Debug for ExtractIf<'_, T, N, F>>::fmt",
+      "return_type": "-> fmt::Result",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 673
+        },
+        "start": {
+          "column": 5,
+          "line": 671
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "src/iter.rs:672:9: replace <impl fmt::Debug for ExtractIf<'_, T, N, F>>::fmt -> fmt::Result with Ok(Default::default())",
+    "package": "generational_table",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 60,
+        "line": 672
+      },
+      "start": {
+        "column": 9,
+        "line": 672
+      }
+    }
+  }
+]

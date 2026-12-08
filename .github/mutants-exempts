@@ -6,3 +6,9 @@
 # No survivor is listed here. The one equivalent mutant (`|` to `^` in `Table::key`) and the
 # mutants of the cfg(kani) proofs in src/verification.rs are excluded in .cargo/mutants.toml, which
 # says why.
+
+# `Drain::next` stops when its cursor reaches the walk bound. A `<=` there reads the slot at the bound,
+# which is free (every slot at or above `top` is), so `remove` answers `None` and the walk goes on
+# to the same end. The bound cannot equal the capacity while the cursor does, since the cursor passed
+# the highest live slot by removing it, which brings the bound down.
+src/iter.rs: replace < with <= in <impl Iterator for Drain<'_, T, N>>::next # a walk that reads the free slot at the bound yields the same entries

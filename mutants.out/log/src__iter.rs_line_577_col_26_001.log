@@ -1,0 +1,155 @@
+
+*** src/iter.rs:577:26: replace < with > in <impl Iterator for Drain<'_, T, N>>::next
+
+*** mutation diff:
+--- src/iter.rs
++++ replace < with > in <impl Iterator for Drain<'_, T, N>>::next
+@@ -569,17 +569,17 @@
+         Self { table, front: 0 }
+     }
+ }
+ 
+ impl<T, const N: usize> Iterator for Drain<'_, T, N> {
+     type Item = (Key<T>, T);
+ 
+     fn next(&mut self) -> Option<Self::Item> {
+-        while self.front < self.table.top {
++        while self.front > /* ~ changed by cargo-mutants ~ */ self.table.top {
+             let slot = self.front;
+             self.front += 1;
+             let key = Key::new(slot, self.table.generations[slot]);
+             if let Some(value) = self.table.remove(key) {
+                 return Some((key, value));
+             }
+         }
+         None
+
+
+*** /home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo test --no-run --verbose --package=generational_table@0.2.1
+       Dirty generational_table v0.2.1 (/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp): the file `src/iter.rs` has changed (1796703371.877119440s, 693006975ns after last build at 1796703371.184112465s)
+   Compiling generational_table v0.2.1 (/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp)
+     Running `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=41c3fbf5835c2a44 -C extra-filename=-e0882bcaac65c975 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/build/generational_table/e0882bcaac65c975/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/incremental --force-warn=unused_crate_dependencies`
+     Running `/home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc --crate-name generational_table --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat,unused-externs-silent --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --warn=unsafe_op_in_unsafe_fn --warn=unexpected_cfgs '--warn=clippy::undocumented_unsafe_blocks' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ptr_as_ptr' --warn=missing_docs '--warn=clippy::manual_let_else' '--warn=clippy::doc_markdown' '--warn=clippy::cast_ptr_alignment' --check-cfg 'cfg(kani)' --check-cfg 'cfg(loom)' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=2a348f19ef5cb06c -C extra-filename=-59ab9c065cac1296 --out-dir /home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/build/generational_table/59ab9c065cac1296/out -C incremental=/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/incremental --force-warn=unused_crate_dependencies`
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+  Executable `/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/build/generational_table/e0882bcaac65c975/out/generational_table-e0882bcaac65c975`
+
+*** result: Success
+
+*** /home/calef/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo test --verbose --package=generational_table@0.2.1
+       Fresh generational_table v0.2.1 (/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running `/home/calef/.cache/tmp/cargo-mutants-drain-and-extract-if-sFvfbO.tmp/target/debug/build/generational_table/e0882bcaac65c975/out/generational_table-e0882bcaac65c975`
+
+running 70 tests
+test iter::tests::a_walk_can_be_kept_in_a_field ... ok
+test iter::tests::a_walk_from_a_slot_index_bounds_its_length ... ok
+test iter::tests::a_finished_walk_stays_finished ... ok
+test iter::tests::a_for_loop_walks_a_table_three_ways ... ok
+test iter::tests::a_walk_from_a_slot_index_lowers_its_bound_after_each_step ... ok
+test iter::tests::each_walk_reports_its_exact_length_as_it_goes ... ok
+test iter::tests::each_walk_prints_what_it_has_left ... ok
+test iter::tests::every_exact_walk_counts_down_after_each_step ... ok
+test iter::tests::each_walk_runs_backward_under_the_same_keys ... ok
+test iter::tests::the_two_ends_meet_without_a_repeat ... ok
+test iter::tests::the_walk_by_value_runs_from_either_end ... ok
+test iter::tests::the_walk_by_value_drops_what_it_leaves ... ok
+test tests::a_clone_resolves_the_same_keys_and_then_diverges ... ok
+test tests::a_clone_keeps_retired_slots_retired ... ok
+test tests::a_drain_never_stepped_still_empties_the_table ... ok
+test tests::a_full_table_drains_whole ... FAILED
+test tests::a_full_table_refuses_and_does_not_call_the_closure ... ok
+test tests::a_hole_below_the_bound_does_not_truncate_the_walk ... ok
+test tests::a_key_is_hashable_and_copyable_without_bounds_on_the_entry ... ok
+test tests::a_key_prints_its_generation_and_slot ... ok
+test tests::a_key_pretty_prints_with_indented_fields ... ok
+test tests::a_key_round_trips_through_its_bits ... ok
+test tests::a_key_whose_slot_is_past_the_table_resolves_to_nothing ... ok
+test tests::a_leaked_drain_leaves_a_sound_table ... FAILED
+test tests::a_panicking_test_in_extract_if_leaves_the_table_whole ... ok
+test tests::a_panicking_drop_in_clear_keeps_the_count_true ... ok
+test tests::a_panicking_test_in_retain_leaves_the_table_whole ... ok
+test tests::a_panicking_drop_in_a_drain_keeps_the_count_true ... ok
+test tests::a_refused_insert_parks_the_cursor_at_the_end ... ok
+test tests::a_slot_at_its_last_generation_retires_on_removal ... ok
+test tests::a_table_is_empty_only_while_it_holds_nothing ... ok
+test tests::a_table_of_retired_slots_refuses ... ok
+test tests::an_emptied_table_costs_a_walk_nothing ... ok
+test tests::an_empty_table_prints_no_entries ... ok
+test tests::clear_kills_every_key_and_empties_every_walk ... ok
+test tests::clear_retires_a_slot_at_its_last_generation ... ok
+test tests::contains_key_holds_for_live_keys_only ... ok
+test tests::debug_prints_only_live_entries_with_their_generations ... ok
+test tests::debug_supports_the_alternate_form ... ok
+test tests::debug_output_does_not_grow_with_capacity ... ok
+test tests::drain_yields_every_entry_and_kills_every_key ... FAILED
+test tests::dropping_an_extract_if_midway_keeps_the_rest ... ok
+test tests::dropping_a_drain_midway_removes_the_rest ... FAILED
+test tests::extract_if_yields_what_the_test_accepts_and_kills_those_keys ... ok
+test tests::extract_if_of_all_or_nothing ... ok
+test tests::garbage_keys_are_none ... ok
+test tests::fold_yields_what_next_yields ... ok
+test tests::get_disjoint_mut_error_prints_each_cause ... ok
+test tests::get_disjoint_mut_follows_the_order_of_the_keys ... ok
+test tests::get_disjoint_mut_refuses_a_dead_forged_or_repeated_key ... ok
+test tests::get_mut_reaches_the_live_entry_and_writes_through_it ... ok
+test tests::insert_after_a_drain_reuses_slots_correctly ... ok
+test tests::insert_after_extract_if_reuses_slots_correctly ... ok
+test tests::insert_error_prints_without_the_value ... ok
+test tests::insert_keys_the_value_and_a_full_table_hands_it_back ... ok
+test tests::insert_with_key_hands_the_closure_back ... ok
+test tests::iter_mut_yields_each_live_key_and_writes_through ... ok
+test tests::iter_yields_keys_that_resolve_to_their_entry ... ok
+test tests::no_table_mints_the_never_minted_key ... ok
+test tests::keys_order_by_packed_value_without_bounds_on_the_entry ... ok
+test tests::retain_of_all_or_nothing ... ok
+test tests::retain_removes_what_the_test_refuses_and_kills_those_keys ... ok
+test tests::retain_retires_a_slot_at_its_last_generation ... ok
+test tests::reuse_changes_the_key_and_kills_the_old_one ... ok
+test tests::slot_count_is_n_whatever_the_table_holds ... ok
+test tests::the_entry_is_handed_its_key ... ok
+test tests::the_first_key_is_zero ... ok
+test tests::the_scan_cursor_follows_every_operation ... ok
+test tests::the_table_size_is_the_slots_the_generations_and_three_words ... ok
+test tests::values_mut_sees_only_live_entries ... ok
+
+failures:
+
+---- tests::a_full_table_drains_whole stdout ----
+
+thread 'tests::a_full_table_drains_whole' (3214093) panicked at src/lib.rs:1956:9:
+assertion `left == right` failed
+  left: []
+ right: [(Key { generation: 0, slot: 0 }, 0), (Key { generation: 0, slot: 1 }, 1), (Key { generation: 0, slot: 2 }, 2)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- tests::a_leaked_drain_leaves_a_sound_table stdout ----
+
+thread 'tests::a_leaked_drain_leaves_a_sound_table' (3214102) panicked at src/lib.rs:2005:9:
+assertion `left == right` failed
+  left: None
+ right: Some((Key { generation: 0, slot: 0 }, 0))
+
+---- tests::drain_yields_every_entry_and_kills_every_key stdout ----
+
+thread 'tests::drain_yields_every_entry_and_kills_every_key' (3214119) panicked at src/lib.rs:1932:9:
+assertion `left == right` failed
+  left: []
+ right: [(Key { generation: 0, slot: 0 }, 0), (Key { generation: 0, slot: 2 }, 2), (Key { generation: 0, slot: 3 }, 3)]
+
+---- tests::dropping_a_drain_midway_removes_the_rest stdout ----
+
+thread 'tests::dropping_a_drain_midway_removes_the_rest' (3214120) panicked at src/lib.rs:1975:46:
+called `Option::unwrap()` on a `None` value
+
+
+failures:
+    tests::a_full_table_drains_whole
+    tests::a_leaked_drain_leaves_a_sound_table
+    tests::drain_yields_every_entry_and_kills_every_key
+    tests::dropping_a_drain_midway_removes_the_rest
+
+test result: FAILED. 66 passed; 4 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p generational_table --lib`
+
+*** result: Failure(101)
