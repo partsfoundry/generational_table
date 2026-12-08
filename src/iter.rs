@@ -8,6 +8,7 @@
 use core::array;
 use core::fmt;
 use core::iter::FusedIterator;
+use core::ops::Range;
 use core::slice;
 
 use crate::{Key, Table};
@@ -560,13 +561,15 @@ impl<T, const N: usize> IntoIterator for Table<T, N> {
 /// walk knows how many entries it has left.
 pub struct Drain<'a, T, const N: usize> {
     table: &'a mut Table<T, N>,
-    /// The slot index the walk reads next. Every slot below it is already free.
-    front: usize,
+    /// The slot indexes the walk has not read. It ends at the walk bound the table had when the
+    /// walk began, and no slot at or above that bound is live.
+    unread: Range<usize>,
 }
 
 impl<'a, T, const N: usize> Drain<'a, T, N> {
     pub(crate) fn new(table: &'a mut Table<T, N>) -> Self {
-        Self { table, front: 0 }
+        let unread = 0..table.top;
+        Self { table, unread }
     }
 }
 
@@ -574,9 +577,7 @@ impl<T, const N: usize> Iterator for Drain<'_, T, N> {
     type Item = (Key<T>, T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.front < self.table.top {
-            let slot = self.front;
-            self.front += 1;
+        while let Some(slot) = self.unread.next() {
             let key = Key::new(slot, self.table.generations[slot]);
             if let Some(value) = self.table.remove(key) {
                 return Some((key, value));
@@ -619,16 +620,17 @@ impl<T, const N: usize> fmt::Debug for Drain<'_, T, N> {
 pub struct ExtractIf<'a, T, const N: usize, F> {
     table: &'a mut Table<T, N>,
     predicate: F,
-    /// The slot index the walk reads next.
-    front: usize,
+    /// The slot indexes the walk has not read, as in [`Drain`].
+    unread: Range<usize>,
 }
 
 impl<'a, T, const N: usize, F> ExtractIf<'a, T, N, F> {
     pub(crate) fn new(table: &'a mut Table<T, N>, predicate: F) -> Self {
+        let unread = 0..table.top;
         Self {
             table,
             predicate,
-            front: 0,
+            unread,
         }
     }
 }
@@ -640,9 +642,7 @@ where
     type Item = (Key<T>, T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        while self.front < self.table.top {
-            let slot = self.front;
-            self.front += 1;
+        while let Some(slot) = self.unread.next() {
             let key = Key::new(slot, self.table.generations[slot]);
             let Some(value) = self.table.slots[slot].as_mut() else {
                 continue;
@@ -932,5 +932,282 @@ mod tests {
         assert_eq!(Rc::strong_count(&witness), 2, "the walk kept what it left");
         drop(first);
         assert_eq!(Rc::strong_count(&witness), 1);
+    }
+
+    /// `drain` yields each live entry under the key that resolved to it, in slot order, and leaves
+    /// the table empty with each occupied slot one generation on, as `remove` leaves it.
+    #[test]
+    fn drain_yields_every_entry_and_kills_every_key() {
+        let mut t: Table<u32, 6> = Table::new();
+        let keys: Vec<_> = (0..4).map(|v| t.insert(v).unwrap()).collect();
+        t.remove(keys[1]);
+        t.generations[5] = 9;
+
+        let walk = t.drain();
+        assert_eq!(walk.len(), 3);
+        assert_eq!(format!("{walk:?}"), "Drain { remaining: 3 }");
+        let drained: Vec<_> = walk.collect();
+        assert_eq!(drained, [(keys[0], 0), (keys[2], 2), (keys[3], 3)]);
+
+        assert!(t.is_empty());
+        assert_eq!(t.top, 0);
+        assert_eq!(t.scan_from, 0);
+        assert_eq!(
+            t.generations,
+            [1, 1, 1, 1, 0, 9],
+            "only occupied slots move"
+        );
+        for key in keys {
+            assert!(t.get(key).is_none(), "a drained key resolves");
+            assert!(t.remove(key).is_none());
+        }
+        assert_eq!(t.drain().count(), 0, "an empty table drains nothing");
+        assert_eq!(t.generations, [1, 1, 1, 1, 0, 9]);
+    }
+
+    /// A table with no free slot drains whole: the walk stops at the capacity, not past it.
+    #[test]
+    fn a_full_table_drains_whole() {
+        let mut t: Table<u32, 3> = Table::new();
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        let drained: Vec<_> = t.drain().collect();
+        assert_eq!(drained, [(keys[0], 0), (keys[1], 1), (keys[2], 2)]);
+        assert!(t.is_empty());
+        let mut again: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        assert_eq!(t.extract_if(|_, _| false).count(), 0);
+        assert_eq!(t.extract_if(|_, _| true).count(), 3);
+        again.clear();
+        assert!(t.is_empty());
+    }
+
+    /// Dropping a `Drain` midway removes every entry it has not reached, drops each exactly once,
+    /// and kills the keys of the entries it did reach and of those it did not.
+    #[test]
+    fn dropping_a_drain_midway_removes_the_rest() {
+        let witness = Rc::new(());
+        let mut t: Table<Rc<()>, 4> = Table::new();
+        let keys: Vec<_> = (0..3)
+            .map(|_| t.insert(Rc::clone(&witness)).unwrap())
+            .collect();
+        let mut walk = t.drain();
+        let (first_key, first) = walk.next().unwrap();
+        assert_eq!(first_key, keys[0]);
+        assert_eq!(walk.len(), 2);
+        drop(walk);
+
+        assert_eq!(Rc::strong_count(&witness), 2, "the walk kept what it left");
+        drop(first);
+        assert_eq!(Rc::strong_count(&witness), 1);
+        assert!(t.is_empty());
+        assert_eq!(t.top, 0);
+        assert!(keys.iter().all(|&key| !t.contains_key(key)));
+        assert_eq!(t.generations, [1, 1, 1, 0]);
+    }
+
+    /// A drain dropped before its first step still empties the table.
+    #[test]
+    fn a_drain_never_stepped_still_empties_the_table() {
+        let mut t: Table<u32, 4> = Table::new();
+        let a = t.insert(1).unwrap();
+        drop(t.drain());
+        assert!(t.is_empty());
+        assert_eq!(t.get(a), None);
+    }
+
+    /// A leaked drain leaves the entries it did not reach in place and the table sound.
+    #[test]
+    fn a_leaked_drain_leaves_a_sound_table() {
+        let mut t: Table<u32, 4> = Table::new();
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        let mut walk = t.drain();
+        assert_eq!(walk.next(), Some((keys[0], 0)));
+        core::mem::forget(walk);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t.get(keys[0]), None);
+        assert_eq!(t.get(keys[2]), Some(&2));
+        assert_eq!(t.values().count(), 2);
+        let next = t.insert(7).unwrap();
+        assert_eq!(next.to_bits(), 1 << 32, "the freed slot mints a new key");
+    }
+
+    /// After a drain, insert refills the slots first-fit under keys the table never minted, and a
+    /// slot at its last generation stays retired.
+    #[test]
+    fn insert_after_a_drain_reuses_slots_correctly() {
+        let mut t: Table<u32, 3> = Table::new();
+        t.generations[1] = Table::<u32, 3>::RETIRED - 1;
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        t.drain().for_each(drop);
+        assert_eq!(t.generations, [1, Table::<u32, 3>::RETIRED, 1]);
+
+        let first = t.insert(10).unwrap();
+        let second = t.insert(11).unwrap();
+        assert_eq!(first.to_bits(), 1 << 32, "slot 0 at its next generation");
+        assert_eq!(
+            second.to_bits(),
+            (1 << 32) | 2,
+            "retired slot 1 is passed over"
+        );
+        assert!(t.insert(12).is_err(), "no slot is left");
+        assert!(keys.iter().all(|&key| key != first && key != second));
+        assert_eq!(t.get(first), Some(&10));
+        assert_eq!(t.get(second), Some(&11));
+        assert_eq!(t.len(), 2);
+    }
+
+    /// An entry whose drop panics, in a drain dropped midway, leaves the count and generations
+    /// true for what was already taken.
+    #[test]
+    fn a_panicking_drop_in_a_drain_keeps_the_count_true() {
+        struct Loud(bool);
+        impl Drop for Loud {
+            fn drop(&mut self) {
+                if self.0 {
+                    panic!("loud drop");
+                }
+            }
+        }
+        let mut t: Table<Loud, 3> = Table::new();
+        let keys: Vec<_> = [false, true, false]
+            .map(|loud| t.insert(Loud(loud)).unwrap())
+            .into();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut walk = t.drain();
+            drop(walk.next());
+        }));
+        assert!(result.is_err());
+        assert_eq!(
+            t.len(),
+            t.slots.iter().filter(|slot| slot.is_some()).count()
+        );
+        assert!(!t.contains_key(keys[0]) && !t.contains_key(keys[1]));
+        assert_eq!(t.generations[..2], [1, 1]);
+    }
+
+    /// `extract_if` hands its test each live entry once, in slot order, under its own key, yields
+    /// and removes the accepted ones as `remove` does, keeps a change made to a refused entry, and
+    /// leaves every other key resolving.
+    #[test]
+    fn extract_if_yields_what_the_test_accepts_and_kills_those_keys() {
+        let mut t: Table<u32, 8> = Table::new();
+        let keys: Vec<_> = (0..5).map(|v| t.insert(v).unwrap()).collect();
+        t.remove(keys[1]);
+
+        let mut seen = Vec::new();
+        let extracted: Vec<_> = t
+            .extract_if(|key, value| {
+                seen.push(key);
+                *value += 10;
+                *value == 12 || *value == 14
+            })
+            .collect();
+        assert_eq!(seen, [keys[0], keys[2], keys[3], keys[4]]);
+        assert_eq!(extracted, [(keys[2], 12), (keys[4], 14)]);
+        assert_eq!(t.values().copied().collect::<Vec<_>>(), [10, 13]);
+        assert_eq!(t.len(), 2);
+        assert_eq!(t.get(keys[2]), None);
+        assert_eq!(t.get(keys[4]), None);
+        assert_eq!(t.get(keys[0]), Some(&10), "a refused entry keeps its key");
+        assert_eq!(t.generations[..5], [0, 1, 1, 0, 1]);
+        assert_eq!(t.top, 4, "the bound came down past the extracted top entry");
+        assert_eq!(t.scan_from, 1, "the cursor sits at the lowest free slot");
+        let refilled = t.insert(99).unwrap();
+        assert_eq!(refilled.to_bits(), (1 << 32) | 1);
+    }
+
+    /// The walk is lazy: an entry it has not reached when it is dropped stays in the table,
+    /// untested and under its key, and a walk never stepped changes nothing.
+    #[test]
+    fn dropping_an_extract_if_midway_keeps_the_rest() {
+        let mut t: Table<u32, 4> = Table::new();
+        let keys: Vec<_> = (0..4).map(|v| t.insert(v).unwrap()).collect();
+        let mut tested = Vec::new();
+        let mut walk = t.extract_if(|_, value| {
+            tested.push(*value);
+            true
+        });
+        assert_eq!(walk.next(), Some((keys[0], 0)));
+        assert_eq!(walk.size_hint(), (0, Some(3)));
+        assert_eq!(format!("{walk:?}"), "ExtractIf { .. }");
+        assert_eq!(
+            tested,
+            [0],
+            "the test ran only for the entry the walk reached"
+        );
+        assert_eq!(t.len(), 3);
+        assert_eq!(t.get(keys[0]), None);
+        assert!(keys[1..].iter().all(|&key| t.contains_key(key)));
+        assert_eq!(t.generations, [1, 0, 0, 0]);
+
+        let _ = t.extract_if(|_, _| unreachable!("a walk never stepped tests nothing"));
+        assert_eq!(t.len(), 3);
+    }
+
+    /// Accepting everything empties the table as `drain` does; accepting nothing changes no key;
+    /// a walk that ended stays ended.
+    #[test]
+    fn extract_if_of_all_or_nothing() {
+        let mut t: Table<u32, 4> = Table::new();
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        assert_eq!(t.extract_if(|_, _| false).count(), 0);
+        assert!(keys.iter().all(|&key| t.contains_key(key)));
+        assert_eq!(t.generations[..3], [0, 0, 0]);
+
+        let mut walk = t.extract_if(|_, _| true);
+        assert_eq!(walk.by_ref().count(), 3);
+        assert_eq!(walk.next(), None, "a finished walk stays finished");
+        assert!(t.is_empty());
+        assert_eq!(t.top, 0);
+        assert_eq!(t.scan_from, 0);
+        assert!(keys.iter().all(|&key| !t.contains_key(key)));
+        assert_eq!(
+            t.extract_if(|_, _| unreachable!("nothing to test")).count(),
+            0
+        );
+    }
+
+    /// A slot at its last generation retires through `extract_if` as through `remove`, and insert
+    /// after an extraction refills the free slots first-fit.
+    #[test]
+    fn insert_after_extract_if_reuses_slots_correctly() {
+        let mut t: Table<u32, 3> = Table::new();
+        t.generations[0] = Table::<u32, 3>::RETIRED - 1;
+        let keys: Vec<_> = (0..3).map(|v| t.insert(v).unwrap()).collect();
+        t.extract_if(|_, value| *value != 2).for_each(drop);
+        assert_eq!(t.generations, [Table::<u32, 3>::RETIRED, 1, 0]);
+        assert_eq!(t.len(), 1);
+
+        let fresh = t.insert(10).unwrap();
+        assert_eq!(
+            fresh.to_bits(),
+            (1 << 32) | 1,
+            "retired slot 0 is passed over, slot 1 is at its next generation"
+        );
+        assert!(t.insert(11).is_err(), "no slot is left");
+        assert!(keys.iter().all(|&key| key != fresh));
+        assert_eq!(t.get(keys[2]), Some(&2), "a refused entry keeps its key");
+        assert_eq!(t.get(fresh), Some(&10));
+    }
+
+    /// A test that panics partway leaves what the walk already yielded removed, the rest in place,
+    /// and the bookkeeping true.
+    #[test]
+    fn a_panicking_test_in_extract_if_leaves_the_table_whole() {
+        let mut t: Table<u32, 4> = Table::new();
+        let keys: Vec<_> = (0..4).map(|v| t.insert(v).unwrap()).collect();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            t.extract_if(|_, value| match *value {
+                0 => true,
+                2 => panic!("the test gave up"),
+                _ => false,
+            })
+            .for_each(drop);
+        }));
+        assert!(result.is_err());
+        assert_eq!(t.len(), 3);
+        assert!(!t.contains_key(keys[0]));
+        assert!(keys[1..].iter().all(|&key| t.contains_key(key)));
+        assert_eq!(t.generations, [1, 0, 0, 0]);
+        assert_eq!(t.top, 4);
     }
 }

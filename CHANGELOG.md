@@ -10,7 +10,7 @@ sentence beside it.
   key; dropping it early removes the entries it did not reach, as `clear` does. `extract_if` removes
   and yields each entry its test accepts; dropping it early leaves the entries it did not reach in
   the table. Every key removed through either resolves to `None` from then on, and each slot's
-  generation goes up as `remove` raises it. The new types `Drain` and `ExtractIf` are exported, and
+  generation goes up as `remove` raises it. The crate exports the new types `Drain` and `ExtractIf`, and
   two Kani harnesses, each with a falsification patch, prove the behavior. Nothing existing changed.
 
 ## 0.2.0 (2026-12-07)
