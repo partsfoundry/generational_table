@@ -577,7 +577,7 @@ impl<T, const N: usize> Iterator for Drain<'_, T, N> {
     type Item = (Key<T>, T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        while let Some(slot) = self.unread.next() {
+        for slot in self.unread.by_ref() {
             let key = Key::new(slot, self.table.generations[slot]);
             if let Some(value) = self.table.remove(key) {
                 return Some((key, value));
@@ -642,7 +642,7 @@ where
     type Item = (Key<T>, T);
 
     fn next(&mut self) -> Option<Self::Item> {
-        while let Some(slot) = self.unread.next() {
+        for slot in self.unread.by_ref() {
             let key = Key::new(slot, self.table.generations[slot]);
             let Some(value) = self.table.slots[slot].as_mut() else {
                 continue;

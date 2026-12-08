@@ -1046,7 +1046,6 @@ mod verification;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::rc::Rc;
 
     /// The first-key contract: the first insert into a fresh table gets key 0.
     #[test]
