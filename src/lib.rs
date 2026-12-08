@@ -49,7 +49,7 @@ use core::marker::PhantomData;
 
 mod iter;
 
-pub use iter::{IntoIter, Iter, IterFromSlotIndex, IterMut, Values, ValuesMut};
+pub use iter::{Drain, ExtractIf, IntoIter, Iter, IterFromSlotIndex, IterMut, Values, ValuesMut};
 
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
@@ -761,6 +761,75 @@ impl<T, const N: usize> Table<T, N> {
                 drop(self.remove(key));
             }
         }
+    }
+
+    /// Remove every entry and yield each with its key, in slot order. This is
+    /// [`HashMap::drain`](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.drain)
+    /// for a table: each entry leaves as [`remove`](Self::remove) removes it, so its slot's
+    /// generation goes up by one and its key, and every copy of it, resolves to `None` from the
+    /// moment the walk yields it. The cost is what the table held, not `N`.
+    ///
+    /// Dropping the [`Drain`] before it ends removes every entry it has not reached, as
+    /// [`clear`](Self::clear) does, and each of those slots moves one generation on too. Whatever
+    /// the walk did or did not reach, the table is empty once it is gone, and every key the table
+    /// had minted before the call resolves to `None`. If the walk is leaked with
+    /// [`core::mem::forget`] instead, the entries it has not reached stay in the table, whole and
+    /// reachable, and the table stays sound.
+    ///
+    /// ```
+    /// use generational_table::Table;
+    ///
+    /// let mut t: Table<u32, 4> = Table::new();
+    /// let a = t.insert(1).unwrap();
+    /// let b = t.insert(2).unwrap();
+    /// let drained: Vec<_> = t.drain().collect();
+    /// assert_eq!(drained, [(a, 1), (b, 2)]);
+    /// assert!(t.is_empty());
+    /// assert_eq!(t.get(a), None, "a drained key is dead");
+    /// assert_ne!(t.insert(3).ok(), Some(a), "the slot mints a new key");
+    ///
+    /// // Dropping the walk early removes the rest.
+    /// let c = t.insert(4).unwrap();
+    /// t.drain().next();
+    /// assert!(t.is_empty());
+    /// assert_eq!(t.get(c), None);
+    /// ```
+    pub fn drain(&mut self) -> Drain<'_, T, N> {
+        Drain::new(self)
+    }
+
+    /// Remove and yield each entry `predicate` accepts: `predicate` sees each live entry once, in
+    /// slot order, with its key, and may change the entry. This is
+    /// [`HashMap::extract_if`](https://doc.rust-lang.org/std/collections/struct.HashMap.html#method.extract_if)
+    /// for a table. Each accepted entry leaves as [`remove`](Self::remove) removes it, so its key
+    /// resolves to `None` from the moment the walk yields it, and a refused entry stays under its
+    /// key. The cost is what the table holds, not `N`.
+    ///
+    /// The walk is lazy. It tests an entry only as it advances, and an entry it has not reached
+    /// when the [`ExtractIf`] is dropped stays in the table, untested. If `predicate` panics, the
+    /// entries already yielded stay removed, the rest stay, and the table stays whole.
+    ///
+    /// ```
+    /// use generational_table::Table;
+    ///
+    /// let mut t: Table<u32, 8> = Table::new();
+    /// let keys: Vec<_> = (1..=6).map(|v| t.insert(v).unwrap()).collect();
+    /// let evens: Vec<_> = t.extract_if(|_key, value| *value % 2 == 0).collect();
+    /// assert_eq!(evens, [(keys[1], 2), (keys[3], 4), (keys[5], 6)]);
+    /// assert_eq!(t.values().copied().collect::<Vec<_>>(), [1, 3, 5]);
+    /// assert_eq!(t.get(keys[1]), None, "an extracted key is dead");
+    /// assert_eq!(t.get(keys[0]), Some(&1));
+    ///
+    /// // Stopping early leaves the entries the walk never reached.
+    /// let first = t.extract_if(|_, _| true).next();
+    /// assert_eq!(first, Some((keys[0], 1)));
+    /// assert_eq!(t.len(), 2);
+    /// ```
+    pub fn extract_if<F>(&mut self, predicate: F) -> ExtractIf<'_, T, N, F>
+    where
+        F: FnMut(Key<T>, &mut T) -> bool,
+    {
+        ExtractIf::new(self, predicate)
     }
 
     /// The number of slots, `N`, live, free and retired alike: for code generic over the table's

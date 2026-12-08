@@ -72,14 +72,17 @@ not need its own key. A full table refuses either insert with an `InsertError`, 
 `core::error::Error` and gives back what the insert was given through `into_inner`, so a refused
 value is never dropped. The table also has `contains_key`, `len`, `is_empty` and `slot_count` (`N`, for
 generic code). `clear` removes every entry and kills every key the table held, and `retain`
-removes every entry a test refuses, killing those keys. `get_disjoint_mut` borrows several
+removes every entry a test refuses, killing those keys. `drain` removes every entry and yields
+each with its key (dropping it early removes the rest), and `extract_if` removes and yields each
+entry a test accepts, leaving the entries it never reached. `get_disjoint_mut` borrows several
 entries mutably at once, refusing a dead or repeated key with a `GetDisjointMutError` that says
 which. The walks are
 `values`, `values_mut`, `iter` and `iter_mut` (each key with its entry), and
-`iter_from_slot_index`, a sweep that resumes from a slot index after you give a lock back. The walks and
-`clear` cost what the table holds, not what it could hold. Each walk returns a type you can name and
-keep in a field (`Values`, `ValuesMut`, `Iter`, `IterMut` and `IterFromSlotIndex`). Each runs from
-either end and stays finished once it ends, and each but `IterFromSlotIndex` knows its exact length. A
+`iter_from_slot_index`, a sweep that resumes from a slot index after you give a lock back. The walks,
+`clear`, `drain` and `extract_if` cost what the table holds, not what it could hold. Each walk returns a type
+you can name and keep in a field: `Values`, `ValuesMut`, `Iter`, `IterMut`, `IterFromSlotIndex`, `Drain` and
+`ExtractIf`. Each stays finished once it ends. Each runs from either end but `Drain` and `ExtractIf`, which
+run from the front, and each but `IterFromSlotIndex` and `ExtractIf` knows its exact length. A
 `for` loop walks `&table`, `&mut table` or the table itself, and yields each live entry with its key.
 
 `Table<T, N>` implements `Clone` when `T: Clone`, and `Debug` when `T: Debug`. A clone resolves
@@ -91,7 +94,7 @@ and the order says nothing about which entry came first.
 
 ## What is proven
 
-Thirteen Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
+Fifteen Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
 all inputs up to a stated size. The next section says how to run them.
 
 - `a_removed_key_never_resolves_again`: from any starting generations, the last one before
@@ -108,7 +111,7 @@ all inputs up to a stated size. The next section says how to run them.
 - `a_clone_resolves_exactly_the_same_keys`: from any reachable two-slot table, a clone and the
   original resolve any key alike, a forged one included.
 - `the_walk_bound_and_the_live_count_survive_any_operation`: the induction step for the walks.
-  From any reachable two-slot table, any insert, remove, clear or retain keeps the walk bound
+  From any reachable two-slot table, any insert, remove, clear, retain, drain or extract_if keeps the walk bound
   exactly one past the highest live slot and the live count equal to the occupied slots. So every
   walk reports exactly `len` entries after any number of operations, and `iter_mut` yields the
   keys `iter` does.
@@ -125,6 +128,14 @@ all inputs up to a stated size. The next section says how to run them.
 - `retain_removes_exactly_what_the_test_refuses`: from any reachable two-slot table and any
   answers, `retain` shows its test each live entry once under its own key, a kept entry still
   resolves, and a refused one resolves nowhere and leaves its slot one generation on.
+- `drain_empties_the_table_and_kills_every_key`: from any reachable two-slot table and a walk
+  stopped after any number of entries, `drain` yields the live entries in slot order under their
+  own keys. Once the walk is dropped, the table is empty and none of those keys resolves. Each
+  occupied slot is one generation on, and the next insert takes the first slot not retired.
+- `extract_if_removes_exactly_what_the_test_accepts`: from any reachable two-slot table, any
+  answers and a walk stopped after any number of entries, `extract_if` shows its test each entry
+  it reaches once, under its own key. It yields and removes exactly the entries the test
+  accepts, and every other entry still resolves with its slot's generation unchanged.
 - `a_cleared_table_resolves_no_key_it_held`: from any reachable two-slot table, `clear` leaves
   nothing to walk, and no key the table held before it resolves, even after the next insert.
 - `contains_key_and_get_agree_on_any_key`: for any `u64`, `contains_key` answers exactly what

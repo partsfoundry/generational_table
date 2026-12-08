@@ -1,0 +1,22 @@
+Falsifies `generational_table::verification::extract_if_removes_exactly_what_the_test_accepts`.
+
+The defect: `extract_if` takes an accepted entry out of its slot by hand rather than through
+`remove`, so the slot's generation stays where it was. An extracted key resolves to nothing at
+once, since the slot is empty, but the slot's next occupant is minted under that same key, and the
+old key reaches it.
+
+Expected to fail: the harness's `assert_eq!(t.generations[slot], before.generations[slot] + 1)`,
+on any table with a live entry the test accepts.
+diff --git a/src/iter.rs b/src/iter.rs
+index 80823a0..157c4b2 100644
+--- a/src/iter.rs
++++ b/src/iter.rs
+@@ -648,7 +648,7 @@ where
+                 continue;
+             };
+             if (self.predicate)(key, value) {
+-                if let Some(value) = self.table.remove(key) {
++                if let Some(value) = self.table.slots[slot].take() {
+                     return Some((key, value));
+                 }
+             }

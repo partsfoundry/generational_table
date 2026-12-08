@@ -63,8 +63,9 @@ fn can_take(t: &Table<u8, 2>, slot: usize) -> bool {
     t.slots[slot].is_none() && t.generations[slot] != Table::<u8, 2>::RETIRED
 }
 
-/// One insert, one remove of any key, one clear, or one retain with any answers: every
-/// operation that changes a slot or a generation.
+/// One insert, one remove of any key, one clear, one retain with any answers, a drain stopped after
+/// one entry, or an extraction with any answers stopped after one entry: every operation that
+/// changes a slot or a generation.
 fn any_operation(t: &mut Table<u8, 2>) {
     match kani::any::<u8>() {
         0 => {
@@ -72,6 +73,8 @@ fn any_operation(t: &mut Table<u8, 2>) {
         }
         1 => t.clear(),
         2 => t.retain(|_, _| kani::any()),
+        3 => drop(t.drain().next()),
+        4 => drop(t.extract_if(|_, _| kani::any()).next()),
         _ => {
             let _ = t.remove(Key::from_bits(kani::any()));
         }
@@ -433,4 +436,126 @@ fn retain_removes_exactly_what_the_test_refuses() {
             assert_eq!(t.generations[slot], before.generations[slot] + 1);
         }
     }
+}
+
+/// Falsification: replayable `falsifications/verification.drain_empties_the_table_and_kills_every_key.patch`
+/// `drain` empties the table whether or not its walk is run to the end. From any reachable table
+/// and a walk stopped after any number of entries, the walk yields the live entries in slot order
+/// under the keys that resolved to them, and once it is dropped the table is empty, walks nothing,
+/// and resolves none of those keys. Each occupied slot is one generation on, as `remove` leaves
+/// it, free slots keep their generations, and the next insert fills the first slot that is not
+/// retired under a key the table never held.
+#[kani::proof]
+#[kani::unwind(3)]
+fn drain_empties_the_table_and_kills_every_key() {
+    let mut t = any_reachable_table();
+    let before = t.clone();
+    let stop_after: usize = kani::any();
+    kani::assume(stop_after <= 2);
+    kani::cover!(stop_after < before.len(), "a walk dropped before its end");
+
+    let mut yielded = [None; 2];
+    let mut count = 0;
+    {
+        let mut walk = t.drain();
+        for _ in 0..stop_after {
+            let Some((key, _)) = walk.next() else {
+                break;
+            };
+            yielded[count] = Some(key);
+            count += 1;
+        }
+    }
+
+    assert_eq!(count, stop_after.min(before.len()));
+    assert!(t.is_empty());
+    assert_eq!(t.top, 0, "a drained table still walks slots");
+    assert!(t.slots.iter().all(Option::is_none));
+    let mut next_yield = 0;
+    for slot in 0..2 {
+        let key = Table::<u8, 2>::key(slot, before.generations[slot]);
+        if before.slots[slot].is_some() {
+            assert!(t.get(key).is_none(), "a drained key resolves");
+            assert_eq!(t.generations[slot], before.generations[slot] + 1);
+            if next_yield < count {
+                assert_eq!(yielded[next_yield], Some(key), "the walk skipped an entry");
+                next_yield += 1;
+            }
+        } else {
+            assert_eq!(t.generations[slot], before.generations[slot]);
+        }
+    }
+
+    // The free slots are sound: insert fills the first slot not retired, under a new key.
+    let expected = (0..2).find(|&slot| t.generations[slot] != Table::<u8, 2>::RETIRED);
+    match t.insert_with_key(|_| kani::any()) {
+        Ok(new) => {
+            assert_eq!(Some((new.to_bits() & 0xffff_ffff) as usize), expected);
+            for slot in 0..2 {
+                if before.slots[slot].is_some() {
+                    let old = Table::<u8, 2>::key(slot, before.generations[slot]);
+                    assert_ne!(new, old, "a drained key came back");
+                }
+            }
+        }
+        Err(_) => assert_eq!(expected, None),
+    }
+}
+
+/// Falsification: replayable `falsifications/verification.extract_if_removes_exactly_what_the_test_accepts.patch`
+/// `extract_if` removes exactly the entries its test accepts among those its walk reaches, as
+/// `remove` would, and touches no other. From any reachable table, any answers and a walk stopped
+/// after any number of entries, the test sees each entry it is shown once under the key that
+/// resolves to it, every entry it accepts is yielded under that key and resolves nowhere, with
+/// its slot one generation on, and every other entry, refused or never reached, still resolves
+/// with its slot's generation unchanged.
+#[kani::proof]
+#[kani::unwind(3)]
+fn extract_if_removes_exactly_what_the_test_accepts() {
+    let mut t = any_reachable_table();
+    let before = t.clone();
+    let accept: [bool; 2] = [kani::any(), kani::any()];
+    let stop_after: usize = kani::any();
+    kani::assume(stop_after <= 2);
+
+    let mut seen = [None; 2];
+    let mut yielded = [None; 2];
+    let mut count = 0;
+    {
+        let mut walk = t.extract_if(|key, _| {
+            let slot = (key.to_bits() & 0xffff_ffff) as usize;
+            assert!(seen[slot].is_none(), "the test saw an entry twice");
+            seen[slot] = Some(key);
+            accept[slot]
+        });
+        for _ in 0..stop_after {
+            let Some((key, _)) = walk.next() else {
+                break;
+            };
+            yielded[count] = Some(key);
+            count += 1;
+        }
+    }
+
+    for slot in 0..2 {
+        let key = Table::<u8, 2>::key(slot, before.generations[slot]);
+        if before.slots[slot].is_none() {
+            assert!(seen[slot].is_none(), "the test saw a free slot");
+            assert_eq!(t.generations[slot], before.generations[slot]);
+            continue;
+        }
+        if seen[slot].is_some() {
+            assert_eq!(seen[slot], Some(key), "the test saw the wrong key");
+        }
+        let extracted = yielded.contains(&Some(key));
+        assert_eq!(extracted, seen[slot].is_some() && accept[slot]);
+        if extracted {
+            assert!(t.get(key).is_none(), "an extracted entry still resolves");
+            assert_eq!(t.generations[slot], before.generations[slot] + 1);
+        } else {
+            assert_eq!(t.get(key), before.get(key));
+            assert_eq!(t.generations[slot], before.generations[slot]);
+        }
+    }
+    assert_eq!(t.len(), before.len() - count);
 }

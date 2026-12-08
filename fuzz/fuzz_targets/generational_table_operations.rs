@@ -1,7 +1,8 @@
 //! Fuzz `Table` with an arbitrary sequence of operations, checked against a plain model.
 //!
 //! Each input byte pair is one operation: insert (by value or by closure), get, get_mut, remove,
-//! iter_from_slot_index, or get_disjoint_mut over three keys, aimed at a key the table minted
+//! iter_from_slot_index, get_disjoint_mut over three keys, drain stopped after any
+//! number of entries, or extract_if with a test that accepts a third of the values, aimed at a key the table minted
 //! earlier (live or removed) or at an arbitrary word from the input. A refused insert must hand
 //! back what it was given, and a refused borrow must point at the keys that caused it. After
 //! every operation the target holds the table to what the proofs promise: a removed key never
@@ -24,7 +25,7 @@ fuzz_target!(|data: &[u8]| {
 
     let mut bytes = data.chunks_exact(2);
     for pair in &mut bytes {
-        let (op, arg) = (pair[0] % 6, pair[1]);
+        let (op, arg) = (pair[0] % 8, pair[1]);
         // The target of a lookup: a key minted before, or (high bit) a word taken from the input.
         let pick = |arg: u8| {
             if arg & 0x80 == 0 && !minted.is_empty() {
@@ -113,7 +114,7 @@ fuzz_target!(|data: &[u8]| {
                     assert_eq!(n.to_bits(), entry.0, "entry holds a different key");
                 }
             }
-            _ => {
+            5 => {
                 // Three keys from one byte, so repeats and dead keys both come often.
                 let bits = [target, pick(arg.rotate_left(2)), pick(arg.rotate_left(5))];
                 let resolves = |b: u64| minted.iter().any(|(m, v)| *m == b && v.is_some());
@@ -143,6 +144,76 @@ fuzz_target!(|data: &[u8]| {
                         assert_eq!(held, bits, "an entry holds another key");
                         assert!(bits[0] != bits[1] && bits[0] != bits[2] && bits[1] != bits[2]);
                     }
+                }
+            }
+            6 => {
+                // A drain stopped after `arg % 4` entries: it yields live entries under their own
+                // keys in ascending slot order, and once dropped the table is empty and every key
+                // it held is dead.
+                let mut last = None;
+                let mut walk = table.drain();
+                for _ in 0..usize::from(arg) % 4 {
+                    let Some((key, entry)) = walk.next() else {
+                        break;
+                    };
+                    let bits = key.to_bits();
+                    assert!(
+                        last.is_none_or(|l| l < bits & 0xffff_ffff),
+                        "slots not ascending"
+                    );
+                    last = Some(bits & 0xffff_ffff);
+                    assert_eq!(entry.0, bits, "entry holds a different key");
+                    let i = minted
+                        .iter()
+                        .position(|(m, _)| *m == bits)
+                        .expect("unminted key");
+                    assert_eq!(
+                        minted[i].1,
+                        Some(entry.1),
+                        "drained a dead or changed entry"
+                    );
+                    minted[i].1 = None;
+                }
+                drop(walk);
+                assert!(table.is_empty(), "a dropped drain left entries");
+                for (_, v) in &mut minted {
+                    *v = None;
+                }
+            }
+            _ => {
+                // An extraction of the values congruent to `arg % 3`, run to the end when the
+                // second-highest bit is set and stopped after one entry otherwise. It yields
+                // live matching entries under their own keys, and touches no other.
+                let residue = u32::from(arg) % 3;
+                let mut walk = table.extract_if(|_, entry| entry.1 % 3 == residue);
+                let mut yielded = Vec::new();
+                while let Some((key, entry)) = walk.next() {
+                    yielded.push((key.to_bits(), entry));
+                    if arg & 0x40 == 0 {
+                        break;
+                    }
+                }
+                drop(walk);
+                let want = |v: Option<u32>| v.is_some_and(|v| v % 3 == residue);
+                if arg & 0x40 != 0 {
+                    let expected = minted.iter().filter(|(_, v)| want(*v)).count();
+                    assert_eq!(yielded.len(), expected, "a full extraction missed entries");
+                } else {
+                    assert!(yielded.len() <= 1);
+                }
+                for (bits, entry) in yielded {
+                    assert_eq!(entry.0, bits, "entry holds a different key");
+                    let i = minted
+                        .iter()
+                        .position(|(m, _)| *m == bits)
+                        .expect("unminted key");
+                    assert_eq!(
+                        minted[i].1,
+                        Some(entry.1),
+                        "extracted a dead or changed entry"
+                    );
+                    assert!(want(minted[i].1), "extracted an entry the test refused");
+                    minted[i].1 = None;
                 }
             }
         }

@@ -1,0 +1,21 @@
+Falsifies `generational_table::verification::drain_empties_the_table_and_kills_every_key`.
+
+The defect: dropping a `Drain` before its end leaves the entries it has not reached in the table,
+where the standard library's `drain` removes them all. A walk dropped midway then leaves live
+keys that the caller was told were dead.
+
+Expected to fail: the harness's `assert!(t.is_empty())`, on any table with a live entry and a walk
+stopped before it.
+diff --git a/src/iter.rs b/src/iter.rs
+index 80823a0..83af3d9 100644
+--- a/src/iter.rs
++++ b/src/iter.rs
+@@ -598,7 +598,7 @@ impl<T, const N: usize> FusedIterator for Drain<'_, T, N> {}
+ /// Removes every entry the walk has not reached, as [`Table::clear`] does.
+ impl<T, const N: usize> Drop for Drain<'_, T, N> {
+     fn drop(&mut self) {
+-        self.table.clear();
++        let _ = &self.table;
+     }
+ }
+ 
