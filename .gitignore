@@ -1,2 +1,5 @@
 target/
 /mutants.out*
+
+# A lane's notes and drafts, kept beside its worktree. Nothing here is source.
+/scratchpad/
