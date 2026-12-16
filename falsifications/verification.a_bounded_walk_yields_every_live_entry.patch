@@ -8,11 +8,14 @@ removals happen in insertion order, which is the common case, the answer is unch
 Expected to fail: the harness's `assert_eq!(t.values().count(), t.len())`, whenever the topmost
 entry is removed while a lower one is live: `top` walks to zero and every walk bounded by it
 reports an empty table while `len` still counts the survivors.
+
+Region: 1 src/lib.rs Table::remove sha256:9f4507e07e39828730c1711d0d70ad6439f0f0b247c5a2b01d4b1635974f0fd4
+
 diff --git a/src/lib.rs b/src/lib.rs
 index fec9a86..1f08c57 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -258,7 +258,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -686,7 +686,7 @@
              // the cost amortized O(1).
              let mut top = self.top;
              for _ in 0..N {

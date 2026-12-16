@@ -10,11 +10,14 @@ and in order.
 Expected to fail: on a dead key, the harness's assertions that the position is below three, that
 it holds a dead key and that every key before it resolves; on a repeat, its assertion that the
 two positions hold the same key, when another key sits between the twins.
+
+Region: 1 src/lib.rs Table sha256:92ca0fff1214d65196a2b9e8996e70e8811717336d580e9471625123c1f9d202
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 96a9007..5c75305 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -626,15 +626,15 @@ impl<T, const N: usize> Table<T, N> {
+@@ -632,15 +632,15 @@
          for (position, key) in keys.into_iter().enumerate() {
              let slot = self
                  .slot_index(key)

@@ -7,11 +7,14 @@ removed key still fails correctly until the slot is reused.
 Expected to fail: the harness's `assert_ne!(new_key, key)`, where the reused slot mints the
 key the dead entry had. That is a stale `ThreadId` resolving to a later occupant, which is the
 whole reason this table is generational rather than an array of `Option`.
+
+Region: 1 src/lib.rs Table::remove sha256:eb09f2e2920c0366861511fe3044084d820e3741045a642e4e9bdc393d571223
+
 diff --git a/src/lib.rs b/src/lib.rs
 index c22f635..b615f12 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -346,7 +346,6 @@ impl<T, const N: usize> Table<T, N> {
+@@ -675,7 +675,6 @@
      pub fn remove(&mut self, key: Key<T>) -> Option<T> {
          let slot = self.slot_index(key)?;
          let value = self.slots[slot].take()?;

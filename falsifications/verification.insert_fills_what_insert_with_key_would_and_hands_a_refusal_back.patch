@@ -12,11 +12,14 @@ through insert_with_key, so none of them sees either.
 Expected to fail: the harness's assertion that insert_with_key on a clone mints the same key,
 when slot 0 is empty and retired; and on a full table, its assertion that the refusal hands back
 the value given, when the highest entry differs from it.
+
+Region: 1 src/lib.rs Table::insert sha256:13d56ec58a8e3b9098a8ab54e6d307f9ecd8dfaeb95be5c0f1dc6eb70cd42240
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 96a9007..f0e1589 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -445,8 +445,14 @@ impl<T, const N: usize> Table<T, N> {
+@@ -451,8 +451,14 @@
      /// assert_eq!(refused.into_inner(), "b", "a full table hands the value back");
      /// ```
      pub fn insert(&mut self, value: T) -> Result<Key<T>, InsertError<T>> {

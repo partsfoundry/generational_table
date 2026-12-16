@@ -9,11 +9,14 @@ Expected to fail: the harness's `assert_eq!(t.get(b).copied(), Some(b_val))`. Th
 key survives the transposition (both halves are zero), so a table that is only ever used one
 entry at a time would look correct; the second entry's key unpacks to slot 0 with generation 1
 and resolves to nothing.
+
+Region: 1 src/lib.rs Key::new sha256:e71c8656a5cb10e7964c291a87368d3a60f36f159b62fb274667dcf0faa4d342
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 09b6084..1286e1f 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -127,7 +127,7 @@ impl<T> Key<T> {
+@@ -153,7 +153,7 @@
  
      /// The key of `slot` at `generation`: the generation in the high 32 bits, the slot in the low.
      const fn new(slot: usize, generation: u32) -> Self {

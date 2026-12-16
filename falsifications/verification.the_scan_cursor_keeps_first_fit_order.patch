@@ -6,11 +6,14 @@ refilled by a clear, behaves exactly as before; only a hole below the cursor sho
 
 Expected to fail: the harness's assertion that no free slot sits below the cursor, after a remove
 of a slot below it, and with it the insert that then fills a higher slot than first fit would.
+
+Region: 1 src/lib.rs Table::remove sha256:225aff36f46826d5e6d2445befafe53c92ab20a81e54876fa958db43bee8381c
+
 diff --git a/src/lib.rs b/src/lib.rs
 index c22f635..e47ee6f 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -348,7 +348,6 @@ impl<T, const N: usize> Table<T, N> {
+@@ -677,7 +677,6 @@
          let value = self.slots[slot].take()?;
          self.generations[slot] = self.generations[slot].saturating_add(1);
          self.live -= 1;

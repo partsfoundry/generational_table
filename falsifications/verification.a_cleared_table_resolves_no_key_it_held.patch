@@ -7,11 +7,14 @@ slot is empty; only the next insert shows the difference.
 Expected to fail: the harness's `assert_ne!(next, Some(probe), ...)`, whenever the key was live
 before the clear and the next insert takes its slot: the slot mints the cleared entry's key
 again, so a key the caller still holds reaches the new occupant.
+
+Region: 1 src/lib.rs Table::clear sha256:512980951208bd89441851350f5efeea46c6e16357e9887788c01781d83d3b3c
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 2214a94..ca78fa6 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -357,7 +357,6 @@ impl<T, const N: usize> Table<T, N> {
+@@ -716,7 +716,6 @@
          let top = self.top;
          for (slot, generation) in self.slots.iter_mut().zip(&mut self.generations).take(top) {
              if let Some(value) = slot.take() {

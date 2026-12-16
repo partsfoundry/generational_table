@@ -8,10 +8,10 @@ not hold, and a dead key from before a reuse would resolve in the copy.
 Expected to fail: the harness's `assert_eq!(t.get(probe), copy.get(probe))`, on a table whose live
 slot has a nonzero generation and a key that spells it.
 diff --git a/src/lib.rs b/src/lib.rs
-index c22f635..f2073e3 100644
+index d47c978..e0cf503 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -197,7 +197,6 @@ impl<T> fmt::Debug for Key<T> {
+@@ -361,7 +361,6 @@ impl core::error::Error for GetDisjointMutError {}
  /// generations, so every key that resolves in the original resolves to a clone of the same entry
  /// in the copy, and every dead key stays dead. The two tables then evolve apart. `Debug` needs
  /// `T: Debug`; see its implementation for the format.
@@ -19,7 +19,7 @@ index c22f635..f2073e3 100644
  pub struct Table<T, const N: usize> {
      slots: [Option<T>; N],
      /// The current generation of each slot: the one a live occupant's key carries, and the one
-@@ -500,6 +499,18 @@ impl<T, const N: usize> Table<T, N> {
+@@ -988,6 +987,18 @@ impl<T, const N: usize> Table<T, N> {
      }
  }
  

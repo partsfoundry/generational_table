@@ -10,11 +10,15 @@ Expected to fail: the harness's assertion that every live slot stays below `RETI
 first operation fills a slot that sits at `RETIRED`; and on the second operation, removing that
 occupant, its assertion that the dead key's slot generation stays above the key's, when the
 bump wraps it to 0.
+
+Region: 1 src/lib.rs Table::free_slot sha256:34cc0beff4bf9a5a18bd56ae9ec752e55f60895a58f5a6fea07623c378d95283
+Region: 2 src/lib.rs Table::remove sha256:eb09f2e2920c0366861511fe3044084d820e3741045a642e4e9bdc393d571223
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 8c17c56..12723e2 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -437,7 +437,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -499,7 +499,7 @@
              .zip(&self.generations)
              .enumerate()
              .skip(self.scan_from)
@@ -23,7 +27,7 @@ index 8c17c56..12723e2 100644
          if found.is_none() {
              // Every slot from the cursor on is live or retired, as every slot below it already is.
              self.scan_from = N;
-@@ -596,7 +596,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -675,7 +675,7 @@
      pub fn remove(&mut self, key: Key<T>) -> Option<T> {
          let slot = self.slot_index(key)?;
          let value = self.slots[slot].take()?;
