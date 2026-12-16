@@ -7,11 +7,14 @@ live keys and garbage slots passes.
 Expected to fail: the harness's `assert_eq!(t.contains_key(probe), t.get(probe).is_some())`, on
 any word whose slot is occupied and whose generation is not that slot's: a removed key whose
 slot took a new entry is reported as a key.
+
+Region: 1 src/lib.rs Table::contains_key sha256:bd32369f5d5e2d80950b294a8d42e8b991a8d72edbd4102c392e9d8291274b35
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 24120bc..0d19c1e 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -410,7 +410,9 @@ impl<T, const N: usize> Table<T, N> {
+@@ -572,7 +572,9 @@
      /// assert!(!t.contains_key(a));
      /// ```
      pub fn contains_key(&self, key: Key<T>) -> bool {

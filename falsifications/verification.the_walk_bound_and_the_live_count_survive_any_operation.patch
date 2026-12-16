@@ -7,11 +7,14 @@ bounded by it misses the entry it just took.
 
 Expected to fail: the harness's assertion that no live entry sits above the walk bound, after an
 insert into a table whose free slot is the one at `top`.
+
+Region: 1 src/lib.rs Table::occupy sha256:5b3dbfc749724e8152221dd10c62566f9f2e88e4a26c325e207c0d4d34e80be7
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 8c17c56..4a3ea39 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -452,7 +452,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -514,7 +514,7 @@
          self.live += 1;
          self.scan_from = slot + 1;
          // First-fit, so the free slot found is at most `top`, and this is the only way `top` grows.

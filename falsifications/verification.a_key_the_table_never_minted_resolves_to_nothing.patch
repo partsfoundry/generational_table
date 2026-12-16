@@ -8,11 +8,14 @@ itself minted still resolves correctly.
 Expected to fail: the harness's `assert_eq!(Some(probe), minted)`, on any u64 whose low half is
 a live slot index and whose high half is anything at all. A key may come from an untrusted
 caller, so this is the forging case: the table would resolve a number nobody was ever issued.
+
+Region: 1 src/lib.rs Table::slot_index sha256:598bc7bd3fbc232a17382cd5a75b57a50377e1e1ff8529854b6d66300fd7796a
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 6287700..b8f65c6 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -323,9 +323,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -533,9 +533,7 @@
          let slot = slot as usize;
          #[cfg(not(any(target_pointer_width = "32", target_pointer_width = "64")))]
          let slot = usize::try_from(slot).ok()?;

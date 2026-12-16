@@ -7,11 +7,14 @@ slot's next occupant is minted under that same key, and the old key reaches it.
 
 Expected to fail: the harness's `assert_eq!(t.generations[slot], before.generations[slot] + 1)`,
 on any table with a live entry the test refuses.
+
+Region: 1 src/lib.rs Table::retain sha256:d9c44d5774941832586415e7bf80918ccab8ce07e541bccefda48697f84873b4
+
 diff --git a/src/lib.rs b/src/lib.rs
 index 7fa7443..ce60bcc 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
-@@ -449,7 +449,7 @@ impl<T, const N: usize> Table<T, N> {
+@@ -758,7 +758,7 @@
              };
              if !keep(key, value) {
                  // `remove` keeps the count, the bound and the cursor true before the entry drops.
