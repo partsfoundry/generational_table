@@ -1041,17 +1041,20 @@ mod tests {
         assert_eq!(t.generations, [1, Table::<u32, 3>::RETIRED, 1]);
 
         let first = t.insert(10).unwrap();
-        let second = t.insert(11).unwrap();
+        let after_retired_slot_key = t.insert(11).unwrap();
         assert_eq!(first.to_bits(), 1 << 32, "slot 0 at its next generation");
         assert_eq!(
-            second.to_bits(),
+            after_retired_slot_key.to_bits(),
             (1 << 32) | 2,
             "retired slot 1 is passed over"
         );
         assert!(t.insert(12).is_err(), "no slot is left");
-        assert!(keys.iter().all(|&key| key != first && key != second));
+        assert!(
+            keys.iter()
+                .all(|&key| key != first && key != after_retired_slot_key)
+        );
         assert_eq!(t.get(first), Some(&10));
-        assert_eq!(t.get(second), Some(&11));
+        assert_eq!(t.get(after_retired_slot_key), Some(&11));
         assert_eq!(t.len(), 2);
     }
 

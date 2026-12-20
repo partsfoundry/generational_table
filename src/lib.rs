@@ -1155,10 +1155,10 @@ mod tests {
         let first = t.insert_with_key(|_| "first").unwrap();
         assert_eq!(t.remove(first), Some("first"));
 
-        let second = t.insert_with_key(|_| "second").unwrap();
-        assert_ne!(first, second, "a reused slot must mint a fresh key");
+        let fresh_key = t.insert_with_key(|_| "second").unwrap();
+        assert_ne!(first, fresh_key, "a reused slot must mint a fresh key");
         assert_eq!(t.get(first), None, "the dead key resolved");
-        assert_eq!(t.get(second), Some(&"second"));
+        assert_eq!(t.get(fresh_key), Some(&"second"));
     }
 
     #[test]
