@@ -1558,13 +1558,14 @@ mod tests {
         );
         assert_eq!(
             size_of::<Table<u64, 256>>(),
-            (256 * (option_u64_size + 4) + WORDS).next_multiple_of(align_of::<Table<u64, 256>>())
+            (256 * (option_u64_size + 4) + WORDS)
+                .next_multiple_of(align_of::<u64>().max(align_of::<usize>()))
         );
         let option_u32_size = (size_of::<u32>() + 1).next_multiple_of(align_of::<u32>());
         assert_eq!(size_of::<Option<u32>>(), option_u32_size);
         assert_eq!(
             size_of::<Table<u32, 256>>(),
-            (256 * (option_u32_size + 4) + WORDS).next_multiple_of(align_of::<Table<u32, 256>>())
+            (256 * (option_u32_size + 4) + WORDS).next_multiple_of(align_of::<usize>())
         );
         assert_eq!(
             size_of::<Option<&u8>>(),
@@ -1573,7 +1574,7 @@ mod tests {
         );
         assert_eq!(
             size_of::<Table<&u8, 256>>(),
-            (256 * (size_of::<&u8>() + 4) + WORDS).next_multiple_of(align_of::<Table<&u8, 256>>())
+            (256 * (size_of::<&u8>() + 4) + WORDS).next_multiple_of(align_of::<usize>())
         );
     }
 
