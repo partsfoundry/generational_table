@@ -20,6 +20,9 @@ jobs:
   release:
     permissions:
       contents: read
+      # The release gate dispatches mutation.yml when the tagged commit has no run of it, and waits
+      # for that run; the dispatch is an Actions write on this repository.
+      actions: write
       id-token: write
     uses: partsfoundry/crate-workflows/.github/workflows/release.yml@cc7b36fa1475ada66bbf95bf7e0572dcb845952a # v34
     with:
