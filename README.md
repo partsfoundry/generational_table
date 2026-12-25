@@ -212,7 +212,10 @@ The minimum Rust version is held by the weekly `msrv` job, which builds and test
   `N * (size_of::<Option<T>>() + 4)` bytes plus three words, rounded up to the alignment.
   `Option<T>` spends a tag on each slot when `T` has no niche. On a 64-bit target,
   `Table<u64, 256>` takes 5,144 bytes, and `Table<u32, 256>` or a table of 256 references takes
-  3,096. In `cargo bench`, one array of `(u32, Option<T>)` pairs measured no faster, and it is
+  3,096. On a 32-bit target, `Table<u32, 256>` takes 3,084 bytes and a table of 256 references
+  takes 2,060. `Table<u64, 256>` takes 5,136 bytes there when `u64` aligns to 8 bytes, and 4,108
+  when it aligns to 4. In `cargo bench`, one array of `(u32, Option<T>)` pairs measured no faster,
+  and it is
   larger for a `T` aligned to 8 bytes, so the two arrays stay.
 - Expected demand is low. Fixed-capacity tables are a small corner of the ecosystem, and this
   crate does not try to be anything else.

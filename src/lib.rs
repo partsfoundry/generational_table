@@ -1550,10 +1550,22 @@ mod tests {
     #[test]
     fn the_table_size_is_the_slots_the_generations_and_three_words() {
         const WORDS: usize = 3 * size_of::<usize>();
-        assert_eq!(size_of::<Option<u64>>(), 16, "u64 has no niche");
-        assert_eq!(size_of::<Table<u64, 256>>(), 256 * (16 + 4) + WORDS);
-        assert_eq!(size_of::<Option<u32>>(), 8);
-        assert_eq!(size_of::<Table<u32, 256>>(), 256 * (8 + 4) + WORDS);
+        let option_u64_size = (size_of::<u64>() + 1).next_multiple_of(align_of::<u64>());
+        assert_eq!(
+            size_of::<Option<u64>>(),
+            option_u64_size,
+            "u64 has no niche"
+        );
+        assert_eq!(
+            size_of::<Table<u64, 256>>(),
+            (256 * (option_u64_size + 4) + WORDS).next_multiple_of(align_of::<Table<u64, 256>>())
+        );
+        let option_u32_size = (size_of::<u32>() + 1).next_multiple_of(align_of::<u32>());
+        assert_eq!(size_of::<Option<u32>>(), option_u32_size);
+        assert_eq!(
+            size_of::<Table<u32, 256>>(),
+            (256 * (option_u32_size + 4) + WORDS).next_multiple_of(align_of::<Table<u32, 256>>())
+        );
         assert_eq!(
             size_of::<Option<&u8>>(),
             size_of::<&u8>(),
@@ -1561,7 +1573,7 @@ mod tests {
         );
         assert_eq!(
             size_of::<Table<&u8, 256>>(),
-            256 * (size_of::<&u8>() + 4) + WORDS
+            (256 * (size_of::<&u8>() + 4) + WORDS).next_multiple_of(align_of::<Table<&u8, 256>>())
         );
     }
 
