@@ -20,4 +20,4 @@ permissions:
   contents: read
 jobs:
   proofs:
-    uses: partsfoundry/crate-workflows/.github/workflows/proofs.yml@cc7b36fa1475ada66bbf95bf7e0572dcb845952a # v34
+    uses: partsfoundry/crate-workflows/.github/workflows/proofs.yml@f57aa19f78f243430f8034b437e03f6fffe7d1af # v39
