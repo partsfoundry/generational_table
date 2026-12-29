@@ -72,7 +72,7 @@ struct ReadmeExample;
 ///
 /// 1. `Key::from_bits(key.to_bits())` is the same key, within semver-compatible versions
 ///    of this crate: a word written by one release reads back as the same key in a compatible
-///    one.
+///    one. It is not safe in a new table, which can mint the same word for another entry.
 /// 2. `from_bits` accepts every `u64`, and a word no table minted resolves to nothing, which
 ///    `a_key_the_table_never_minted_resolves_to_nothing` proves. So a key is a claim the table
 ///    checks at every use, never a reference it trusts.
