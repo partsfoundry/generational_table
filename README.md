@@ -7,16 +7,24 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/partsfoundry/generational_table#license)
 [![minimum Rust version](https://img.shields.io/badge/rust-1.85%2B-blue.svg)](https://github.com/partsfoundry/generational_table/blob/main/Cargo.toml)
 
-A fixed-capacity table that gives each entry a typed `u64` key, so a key never outlives its
-entry. Removing an entry raises its slot's generation, and every copy of the old key then
-resolves to `None` for good, whether or not the slot holds a new entry. The table is an array
-of `N` slots chosen at compile time: it is `no_std`, needs no allocator, has no dependency, and
-forbids `unsafe` code. Game engines call the same shape a slotmap.
+A fixed-capacity table that gives each entry a typed `u64` key.
+Removing an entry raises its slot's generation, and every copy of the old key then
+resolves to `None` for good, whether or not the slot holds a new entry. That guarantee holds only
+within one table value, not across processes, resets, clones or other tables. Keys are predictable
+plain words, not capabilities or secrets. A new table (also one assigned over the old one, though
+not `clear`), a clone or another process can mint the same word for a different entry, and a key
+removed in one table may resolve in another. A key written to a file is not safe to read back into
+a new table. A caller that holds a persisted key, or accepts words from untrusted callers, must
+check ownership itself, for example by storing an independent identity beside the entry and
+comparing it. The table is an array of `N`
+slots chosen at compile time: it is `no_std`, needs no allocator, has no dependency, and forbids
+`unsafe` code. Game engines call the same shape a slotmap.
 
-Use it where you keep many short-lived records and hold references to them as plain words (in a
-packet, a register, an atomic, a file). It suits a program that needs a reference to a dead record
-to fail safely rather than dangle or reach somebody else's record. It is not for a collection that must grow
-past a capacity known up front; see the comparison below.
+Use it where you keep many short-lived records and hold references to them as plain words for as
+long as one table value lives (in a packet, a register or an atomic). It suits a program that
+needs a reference to a dead record to fail safely rather than dangle or reach somebody else's
+record. It is not for a collection that must grow past a capacity known up front; see the
+comparison below.
 
 ## EXAMPLES
 
@@ -57,7 +65,7 @@ assert_eq!(sessions.get(again).map(|s| s.1), Some("carol"));
 assert!(sessions.get(generational_table::Key::NEVER_MINTED).is_none());
 ```
 
-`Table::<T, N>::new` is a `const fn`, so a table can sit in a `static`. A key is an
+`Table::<T, N>::new` is a `const fn`, so a table can sit in a `static`. A key is a
 `Key<T>`, one `u64` word. The word makes three promises. `Key::from_bits(key.to_bits())`
 gives back the same key within semver-compatible versions of the crate. `from_bits` accepts every
 `u64`, and a word no table minted resolves to nothing. `Key::NEVER_MINTED` is the word
@@ -86,7 +94,8 @@ run from the front, and each but `IterFromSlotIndex` and `ExtractIf` knows its e
 `for` loop walks `&table`, `&mut table` or the table itself, and yields each live entry with its key.
 
 `Table<T, N>` implements `Clone` when `T: Clone`, and `Debug` when `T: Debug`. A clone resolves
-exactly the keys the original does. `Debug` prints the length, the slot count and the live entries
+the keys the original does when cloned; the two table values then evolve apart. `Debug` prints the
+length, the slot count and the live entries
 only, each under its key, so the output does not grow with `N`. `Key<T>` implements `Clone`,
 `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and `Debug` for every `T`. Keys have a
 total order, so they key a `BTreeMap` and sort. The crate does not specify which key sorts first,
@@ -107,9 +116,11 @@ properties for all inputs up to a stated size. The next section says how to run 
 - `live_keys_are_distinct_and_resolve_to_their_own_entry`: two live entries never share a key,
   and each key reaches its own value.
 - `a_key_the_table_never_minted_resolves_to_nothing`: for any `u64`, resolution fails or lands
-  on the entry whose minted key is that number. Nobody can forge a key.
+  on the entry whose minted key is that number. Keys are predictable, not capabilities or secrets:
+  a guessed word that matches a live key resolves. A caller taking words from untrusted callers
+  must check ownership itself.
 - `a_clone_resolves_exactly_the_same_keys`: from any reachable two-slot table, a clone and the
-  original resolve any key alike, a forged one included.
+  original resolve any key alike at the moment of cloning; the two tables then evolve apart.
 - `the_walk_bound_and_the_live_count_survive_any_operation`: the induction step for the walks.
   From any reachable two-slot table, any insert, remove, clear, retain, drain or extract_if keeps the walk bound
   exactly one past the highest live slot and the live count equal to the occupied slots. So every
@@ -232,9 +243,10 @@ generations wrap, `slotmap` after 2^31 reuses of a slot and `thunderdome` after 
 after that many reuses of one slot an ancient key can resolve to a new occupant. `slotmap` also
 lets a plain `u64` convert into a key, and two such words can reach one entry. This crate trades
 growth for the opposite properties: a fixed array, no allocation, a `const` constructor, a
-generation that retires a slot rather than wrap, keys that nobody can forge from a word, and
-machine-checked proofs of those claims. It costs you the capacity you choose up front and a slot
-now and then in a very long-lived table.
+generation that retires a slot rather than wrap, exactly one word that reaches each live entry,
+and machine-checked proofs of those claims. Keys are predictable words, not capabilities
+or secrets; a caller accepting untrusted words must check ownership itself. It costs you the
+capacity you choose up front and a slot now and then in a very long-lived table.
 
 Two crates on crates.io also keep a fixed number of slots in an array, with no allocator. The notes
 below come from reading the published source of `slots` 0.4.0 and `coca` 0.3.0. Both versions date

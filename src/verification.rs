@@ -185,7 +185,7 @@ fn a_cleared_table_resolves_no_key_it_held() {
 /// Falsification: replayable `falsifications/verification.contains_key_and_get_agree_on_any_key.patch`
 /// `contains_key` is `get` without the reference: from any reachable table, for any `u64` at all,
 /// the two agree, so membership inherits every refusal `get` is proved to make (a removed key, a
-/// previous occupant's key, a forged word).
+/// previous occupant's key, a never-minted word).
 #[kani::proof]
 fn contains_key_and_get_agree_on_any_key() {
     let t = any_reachable_table();
@@ -238,10 +238,11 @@ fn live_keys_are_distinct_and_resolve_to_their_own_entry() {
 }
 
 /// Falsification: replayable `falsifications/verification.a_key_the_table_never_minted_resolves_to_nothing.patch`
-/// A garbage key resolves to nothing. For any u64 whatsoever, the key `from_bits` makes of it
-/// either fails to resolve or is exactly the key the table minted: there is no input that
-/// reaches an entry through a key the table never issued. (A key may arrive from an untrusted
-/// caller; this is the "cannot forge" claim for keys.)
+/// A word the table never minted resolves to nothing. For any u64 whatsoever, the key
+/// `from_bits` makes of it either fails to resolve or is exactly the key the table minted: there
+/// is no input that reaches an entry through a key the table never issued. Keys are predictable,
+/// not capabilities or secrets; a guessed word that matches a live key resolves like any other.
+/// A caller accepting words from untrusted callers must check ownership itself.
 #[kani::proof]
 fn a_key_the_table_never_minted_resolves_to_nothing() {
     let mut t: Table<u8, 2> = Table::new();
@@ -391,7 +392,7 @@ fn a_bounded_walk_yields_every_live_entry() {
 
 /// Falsification: replayable `falsifications/verification.a_clone_resolves_exactly_the_same_keys.patch`
 /// A clone resolves exactly the keys the original does: for any key at all, `get` agrees
-/// between the two tables, so a live key reaches an equal entry and a dead or forged key
+/// between the two tables, so a live key reaches an equal entry and a dead or never-minted key
 /// reaches nothing in both.
 #[kani::proof]
 fn a_clone_resolves_exactly_the_same_keys() {

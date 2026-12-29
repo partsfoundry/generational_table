@@ -1,9 +1,9 @@
-//! A fixed-capacity generational table: keys that die with the entries they were minted for. A key is an
+//! A fixed-capacity generational table: keys that die with the entries they were minted for. A key is a
 //! [`Key<T>`], which is one `u64` word and carries the table's entry type, so a key minted
 //! by a table of one entry type cannot be handed to a table of another. A
-//! removal bumps the slot's generation, so a stale key is `None` forever, slot reused or not
-//! (proved below). Slots are reused, so the table stays a fixed array, while a stale key is
-//! neither a dangling reference nor somebody else's entry. Game engines call it a slotmap.
+//! removal bumps the slot's generation, so a stale key is `None` while that table value lives, slot
+//! reused or not (proved below). A new table, a clone or another process can mint the same word
+//! again: keys are predictable, not capabilities. Game engines call the table a slotmap.
 //!
 //! ```
 //! use generational_table::{Key, Table};
@@ -35,7 +35,7 @@
 //!
 //! `Table<T, N>` implements `Clone` when `T: Clone`, `Debug` when `T: Debug`, and `IntoIterator`
 //! by shared reference, by mutable reference and by value, each yielding a live entry with its
-//! key. It has no `Default` beyond [`Table::new`]'s empty table, no `PartialEq` and no `Hash`.
+//! key. Its `Default` is [`Table::new`]'s empty table. It has no `PartialEq` and no `Hash`.
 //! `Key<T>` implements `Clone`, `Copy`, `PartialEq`, `Eq`, `PartialOrd`, `Ord`, `Hash` and
 //! `Debug` for every `T`, and no `Default`: every `u64` is a key, so none is the default.
 
@@ -660,7 +660,8 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// Remove and return the entry, bumping the slot's generation: from this moment `key` (and
-    /// every copy of it, wherever it is held) resolves to `None`, forever. The bump saturates, so
+    /// every copy of it, wherever it is held) resolves to `None` for as long as this table value lives. The
+    /// bump saturates, so
     /// the occupant at `RETIRED - 1` leaves its slot retired rather than wrapping it to 0.
     ///
     /// ```
@@ -833,7 +834,7 @@ impl<T, const N: usize> Table<T, N> {
     }
 
     /// The number of slots, `N`, live, free and retired alike: for code generic over the table's
-    /// size. It is not how many entries fit once a slot retires. A table holds at most this many entries, and fewer once a slot retires.
+    /// size. A table holds at most this many entries, and fewer once a slot retires.
     ///
     /// ```
     /// use generational_table::Table;
