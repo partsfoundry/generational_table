@@ -94,8 +94,8 @@ and the order says nothing about which entry came first.
 
 ## What is proven
 
-Fifteen Kani harnesses prove the safety claims. Kani is a model checker that proves properties for
-all inputs up to a stated size. The next section says how to run them.
+The Kani harnesses listed here prove the safety claims. Kani is a model checker that proves
+properties for all inputs up to a stated size. The next section says how to run them.
 
 - `a_removed_key_never_resolves_again`: from any starting generations, the last one before
   retirement included, a removed key resolves through none of `get`, `get_mut` and `remove`,
@@ -171,10 +171,10 @@ cargo kani setup
 cargo kani
 ```
 
-A passing run ends with `Complete - 13 successfully verified harnesses, 0 failures, 13 total.` Above
-that line it also prints compiler warnings, a list of unsupported constructs and a few checks
-marked `UNREACHABLE`. None of those is a failure; each harness's own verdict is its
-`VERIFICATION:- SUCCESSFUL` line.
+A passing run ends with a `Complete` line that reports `0 failures` and a total equal to the number
+of harnesses in [the list above](#what-is-proven). Above that line it also prints compiler warnings,
+a list of unsupported constructs and a few checks marked `UNREACHABLE`. None of those is a failure;
+each harness's own verdict is its `VERIFICATION:- SUCCESSFUL` line.
 
 To watch a proof fail, apply its falsification patch, run that harness alone, then undo the patch:
 
