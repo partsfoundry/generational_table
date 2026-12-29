@@ -19,7 +19,7 @@ index d47c978..e0cf503 100644
  pub struct Table<T, const N: usize> {
      slots: [Option<T>; N],
      /// The current generation of each slot: the one a live occupant's key carries, and the one
-@@ -988,6 +987,18 @@ impl<T, const N: usize> Table<T, N> {
+@@ -989,6 +988,18 @@ impl<T, const N: usize> Table<T, N> {
      }
  }
  
